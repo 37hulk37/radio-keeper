@@ -17,6 +17,7 @@ internal class StationsViewModel(
     private val savedState: SavedStateHandle
 ) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
+    private val previewAttempts = mutableSetOf<String>()
 
     var stations by mutableStateOf<List<Station>?>(null)
         private set
@@ -60,7 +61,7 @@ internal class StationsViewModel(
         saveError = null
     }
 
-    fun saveStation(url: String) {
+    fun saveStation(url: String, preview: StationPreview?) {
         val id = editorId ?: return
         if (saving) return
 
@@ -69,14 +70,22 @@ internal class StationsViewModel(
             saveError = R.string.invalid_station_url
             return
         }
-        val savedName = stations?.firstOrNull { it.id == id && it.url == trimmedUrl }?.name.orEmpty()
+        val existing = stations?.firstOrNull { it.id == id }
+        val sameUrl = existing?.url == trimmedUrl
+        val savedName = if (sameUrl) existing?.name.orEmpty() else ""
+        val now = System.currentTimeMillis()
+        val savedPreview = preview ?: existing?.takeIf { sameUrl }?.preview
+        val savedFetchedAt = if (preview != null) now else existing?.takeIf { sameUrl }?.previewFetchedAt ?: 0
         saving = true
         saveError = null
         viewModelScope.launch {
             try {
                 val updated = withContext(Dispatchers.IO) {
                     StationStore(appContext).use { store ->
-                        if (store.save(id, trimmedUrl, savedName)) store.list() else null
+                        val saved = store.save(
+                            id, trimmedUrl, savedName, savedPreview, savedFetchedAt
+                        )
+                        if (saved) store.list() else null
                     }
                 }
                 if (updated == null) {
@@ -89,6 +98,29 @@ internal class StationsViewModel(
                 saveError = R.string.save_station_failed
             } finally {
                 saving = false
+            }
+        }
+    }
+
+    fun refreshPreviewIfNeeded(
+        station: Station,
+        loadPreview: suspend (String) -> StationPreview?
+    ) {
+        val fresh = station.preview != null &&
+            System.currentTimeMillis() - station.previewFetchedAt in 0L until PREVIEW_TTL_MILLIS
+        if (fresh || !previewAttempts.add(station.url)) return
+        viewModelScope.launch {
+            val preview = loadPreview(station.url) ?: return@launch
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    StationStore(appContext).use { store ->
+                        store.savePreview(station.id, preview, System.currentTimeMillis())
+                        store.list()
+                    }
+                }
+                stations = updated
+            } catch (_: SQLiteException) {
+                // Кэш обновится при следующем запуске, показываем то, что есть в базе.
             }
         }
     }
@@ -130,5 +162,6 @@ internal class StationsViewModel(
 
     private companion object {
         const val EDITOR_ID = "editorId"
+        const val PREVIEW_TTL_MILLIS = 7L * 24 * 60 * 60 * 1000
     }
 }
