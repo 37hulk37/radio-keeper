@@ -1,2 +1,2 @@
 ## Скачать приложение
-[Скачать последнюю версию (APK)](https://github.com/username/my-app/releases/latest/download/app-debug.apk)
+[Скачать последнюю версию (APK)](https://github.com/37hulk37/apple-radio/releases/latest/download/app-debug.apk)
