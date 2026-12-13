@@ -1,6 +1,8 @@
 package com.hulk.radio
 
-import android.database.sqlite.SQLiteDatabase
+import com.hulk.radio.station.EXAMPLE_STATION_URL
+import com.hulk.radio.station.Station
+import com.hulk.radio.station.StationStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
