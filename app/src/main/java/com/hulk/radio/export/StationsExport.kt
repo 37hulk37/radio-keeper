@@ -2,9 +2,9 @@ package com.hulk.radio.export
 
 import android.content.ContentResolver
 import android.net.Uri
-import com.hulk.radio.Station
-import com.hulk.radio.StationArtwork
-import com.hulk.radio.readableStationName
+import com.hulk.radio.station.Station
+import com.hulk.radio.station.StationArtwork
+import com.hulk.radio.station.readableStationName
 import java.io.IOException
 
 internal fun writeStationsExport(
