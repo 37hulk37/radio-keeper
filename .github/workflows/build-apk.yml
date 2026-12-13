@@ -2,6 +2,11 @@ name: Build and Release APK
 
 on:
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Тег для релиза (например, 1.0.0)'
+        required: true
+        default: '0.0.1'
   release:
     types: [ published ]
 
@@ -28,7 +33,13 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
-      - name: Apply APK to release
+      - name: Create Release and Upload APK
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/*.apk
+          tag_name: ${{ github.event.inputs.tag_name }}
+          name: Release ${{ github.event.inputs.tag_name }}
+          draft: false
+          prerelease: false
+          files: "**/build/outputs/apk/debug/*.apk"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
