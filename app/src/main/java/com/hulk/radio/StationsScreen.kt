@@ -1,0 +1,274 @@
+package com.hulk.radio
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun StationsScreen(
+    viewModel: StationsViewModel,
+    onOpen: (String) -> Boolean,
+    onCopy: (String) -> Unit
+) {
+    val stations = viewModel.stations
+    var unavailableUrl by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val createExport = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { destination ->
+        if (destination != null) viewModel.exportStations(destination)
+    }
+    val snackbarHost = remember { SnackbarHostState() }
+    val exportMessage = viewModel.exportMessage?.let { stringResource(it) }
+    LaunchedEffect(exportMessage) {
+        if (exportMessage != null) {
+            snackbarHost.showSnackbar(exportMessage)
+            viewModel.clearExportMessage()
+        }
+    }
+
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    stringResource(R.string.stations_title),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                Button(
+                    onClick = { viewModel.openEditor(0L) },
+                    enabled = stations != null
+                ) { Text(stringResource(R.string.add_station)) }
+            }
+
+            if (!stations.isNullOrEmpty()) {
+                TextButton(
+                    onClick = { createExport.launch("apple-radio-stations.txt") },
+                    enabled = !viewModel.exporting,
+                    modifier = Modifier.align(Alignment.End).padding(end = 20.dp)
+                ) { Text(stringResource(R.string.export_stations)) }
+            }
+
+            when {
+                viewModel.loadFailed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(R.string.load_stations_failed))
+                        TextButton(onClick = viewModel::loadStations) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
+                }
+                stations == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                stations.isEmpty() -> Box(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            stringResource(R.string.empty_stations_title),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        Text(
+                            stringResource(R.string.empty_stations_hint),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Adaptive(148.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(stations, key = Station::id) { station ->
+                        StationCard(
+                            station = station,
+                            onOpen = {
+                                if (!onOpen(station.url)) unavailableUrl = station.url
+                            },
+                            onEdit = { viewModel.openEditor(station.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    unavailableUrl?.let { url ->
+        AlertDialog(
+            onDismissRequest = { unavailableUrl = null },
+            title = { Text(stringResource(R.string.station_link_unavailable)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onCopy(url)
+                    unavailableUrl = null
+                }) { Text(stringResource(R.string.copy_link)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { unavailableUrl = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    val id = viewModel.editorId
+    val station = stations?.firstOrNull { it.id == id }
+    if (id != null && stations != null && (id == 0L || station != null)) {
+        key(id) {
+            StationEditor(
+                station = station,
+                saving = viewModel.saving,
+                saveError = viewModel.saveError,
+                onChange = viewModel::clearSaveError,
+                onDismiss = viewModel::closeEditor,
+                onSave = viewModel::saveStation
+            )
+        }
+    }
+}
+
+@Composable
+private fun StationCard(station: Station, onOpen: () -> Unit, onEdit: () -> Unit) {
+    val cover = MaterialTheme.colorScheme.surfaceVariant
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    Card {
+        Column(Modifier.clickable(onClick = onOpen)) {
+            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).background(cover)) {
+                val stroke = Stroke(width = 1.5.dp.toPx())
+                drawCircle(ink.copy(alpha = 0.24f), size.minDimension * 0.34f, style = stroke)
+                drawCircle(ink.copy(alpha = 0.42f), size.minDimension * 0.23f, style = stroke)
+                drawCircle(ink.copy(alpha = 0.68f), size.minDimension * 0.12f, style = stroke)
+                drawCircle(ink, size.minDimension * 0.035f, Offset(size.width / 2, size.height / 2))
+            }
+            Text(
+                text = station.name.ifBlank { station.url },
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                minLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        TextButton(onClick = onEdit, modifier = Modifier.padding(horizontal = 4.dp)) {
+            Text(stringResource(R.string.edit_station_action))
+        }
+    }
+}
+
+@Composable
+private fun StationEditor(
+    station: Station?,
+    saving: Boolean,
+    saveError: Int?,
+    onChange: () -> Unit,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit
+) {
+    var url by rememberSaveable { mutableStateOf(station?.url.orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(station?.name.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = {
+            Text(stringResource(if (station == null) R.string.add_station_title else R.string.edit_station_title))
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = {
+                        url = it
+                        onChange()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.station_url)) },
+                    placeholder = { Text(EXAMPLE_STATION_URL, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    singleLine = true,
+                    enabled = !saving,
+                    isError = saveError == R.string.invalid_station_url ||
+                        saveError == R.string.station_already_saved,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.station_name)) },
+                    singleLine = true,
+                    enabled = !saving
+                )
+                if (saveError != null) {
+                    Text(stringResource(saveError), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !saving,
+                onClick = { onSave(url, name) }
+            ) { Text(stringResource(R.string.save_station)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !saving) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}

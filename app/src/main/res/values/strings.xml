@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">apple-radio</string>
+    <string name="stations_title">Мои радио</string>
+    <string name="add_station">Добавить</string>
+    <string name="add_station_title">Добавить станцию</string>
+    <string name="edit_station_action">Изменить</string>
+    <string name="edit_station_title">Изменить станцию</string>
+    <string name="empty_stations_title">Здесь будут ваши станции</string>
+    <string name="empty_stations_hint">Скопируйте ссылку на станцию в Apple Music и вставьте её через «Добавить».</string>
+    <string name="station_url">Ссылка на станцию</string>
+    <string name="station_name">Название (необязательно)</string>
+    <string name="save_station">Сохранить</string>
+    <string name="cancel">Отмена</string>
+    <string name="copy_link">Скопировать ссылку</string>
+    <string name="retry">Повторить</string>
+    <string name="invalid_station_url">Вставьте HTTPS-ссылку на станцию Apple Music.</string>
+    <string name="station_already_saved">Станция с такой ссылкой уже есть в списке.</string>
+    <string name="load_stations_failed">Не удалось загрузить станции.</string>
+    <string name="save_station_failed">Не удалось сохранить станцию. Попробуйте ещё раз.</string>
+    <string name="station_link_unavailable">Не удалось открыть ссылку на станцию.</string>
+    <string name="export_stations">Экспорт списка</string>
+    <string name="export_stations_saved">Файл со станциями сохранён.</string>
+    <string name="export_stations_failed">Не удалось сохранить файл со станциями.</string>
+</resources>
