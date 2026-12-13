@@ -2,4 +2,9 @@
 <resources>
 
     <style name="Theme.Appleradio" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Appleradio.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/white</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Appleradio</item>
+    </style>
 </resources>

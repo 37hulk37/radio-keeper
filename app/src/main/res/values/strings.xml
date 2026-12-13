@@ -18,11 +18,11 @@
     <string name="load_stations_failed">Не удалось загрузить станции.</string>
     <string name="save_station_failed">Не удалось сохранить станцию. Попробуйте ещё раз.</string>
     <string name="station_link_unavailable">Не удалось открыть ссылку на станцию.</string>
+    <string name="export_title">Экспорт</string>
     <string name="export_stations">Экспорт списка</string>
     <string name="export_stations_saved">Файл со станциями сохранён.</string>
     <string name="export_stations_failed">Не удалось сохранить файл со станциями.</string>
-    <string name="account">Аккаунт</string>
-    <string name="account_title">Войти в аккаунт</string>
+    <string name="open_menu">Открыть меню</string>
     <string name="sync_title">Синхронизация</string>
     <string name="sync_connected">Файл подключён</string>
     <string name="sync_not_connected">Файл в облаке не выбран</string>

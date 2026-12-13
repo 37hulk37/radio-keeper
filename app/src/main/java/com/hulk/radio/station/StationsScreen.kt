@@ -1,7 +1,5 @@
 package com.hulk.radio.station
 
-// import androidx.activity.compose.rememberLauncherForActivityResult
-// import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -36,12 +34,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
@@ -64,15 +64,15 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.hulk.radio.R
-import com.hulk.radio.sync.AppDrawer
-import com.hulk.radio.sync.AvatarButton
-import com.hulk.radio.sync.SyncScreen
+import com.hulk.radio.export.ExportScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration
@@ -85,25 +85,30 @@ internal fun StationsScreen(
     onCopy: (String) -> Unit,
     loadPreview: suspend (String) -> StationPreview? = StationArtwork::findPreview
 ) {
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    var showSync by rememberSaveable { mutableStateOf(false) }
-
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            AppDrawer(
-                syncConnected = viewModel.syncFileName != null,
-                onOpenSync = {
-                    scope.launch { drawerState.close() }
-                    showSync = true
+    var showExport by rememberSaveable { mutableStateOf(false) }
+    if (showExport) {
+        ExportScreen(viewModel = viewModel, onBack = { showExport = false })
+    } else {
+        val drawerState = rememberDrawerState(DrawerValue.Closed)
+        val scope = rememberCoroutineScope()
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = {
+                ModalDrawerSheet(drawerState) {
+                    NavigationDrawerItem(
+                        label = { Text(stringResource(R.string.export_title)) },
+                        selected = false,
+                        onClick = {
+                            scope.launch {
+                                drawerState.close()
+                                showExport = true
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp)
+                    )
                 }
-            )
-        }
-    ) {
-        if (showSync) {
-            SyncScreen(viewModel = viewModel, onBack = { showSync = false })
-        } else {
+            }
+        ) {
             StationsContent(
                 viewModel = viewModel,
                 onOpen = onOpen,
@@ -111,6 +116,23 @@ internal fun StationsScreen(
                 loadPreview = loadPreview,
                 onOpenDrawer = { scope.launch { drawerState.open() } }
             )
+        }
+    }
+}
+
+@Composable
+private fun MenuButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.open_menu)
+    val color = LocalContentColor.current
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = description }
+    ) {
+        Canvas(Modifier.size(24.dp)) {
+            for (position in listOf(0.25f, 0.5f, 0.75f)) {
+                val y = size.height * position
+                drawLine(color, Offset(size.width / 8, y), Offset(size.width * 7 / 8, y), 2.dp.toPx())
+            }
         }
     }
 }
@@ -126,28 +148,14 @@ private fun StationsContent(
     val stations = viewModel.stations
     var unavailableUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // val createExport = rememberLauncherForActivityResult(
-    //     ActivityResultContracts.CreateDocument("text/plain")
-    // ) { destination ->
-    //     if (destination != null) viewModel.exportStations(destination)
-    // }
-    val snackbarHost = remember { SnackbarHostState() }
-    val exportMessage = viewModel.exportMessage?.let { stringResource(it) }
-    LaunchedEffect(exportMessage) {
-        if (exportMessage != null) {
-            snackbarHost.showSnackbar(exportMessage)
-            viewModel.clearExportMessage()
-        }
-    }
-
-    Scaffold(snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
+    Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AvatarButton(onClick = onOpenDrawer)
+                MenuButton(onClick = onOpenDrawer)
                 Text(
                     stringResource(R.string.stations_title),
                     modifier = Modifier.weight(1f),
@@ -158,14 +166,6 @@ private fun StationsContent(
                     enabled = stations != null
                 ) { Text(stringResource(R.string.add_station)) }
             }
-
-            // if (!stations.isNullOrEmpty()) {
-            //     TextButton(
-            //         onClick = { createExport.launch("apple-radio-stations.txt") },
-            //         enabled = !viewModel.exporting,
-            //         modifier = Modifier.align(Alignment.End).padding(end = 20.dp)
-            //     ) { Text(stringResource(R.string.export_stations)) }
-            // }
 
             when {
                 viewModel.loadFailed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
