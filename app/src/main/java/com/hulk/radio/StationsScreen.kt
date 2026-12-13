@@ -58,7 +58,8 @@ import kotlin.time.Duration.Companion.milliseconds
 internal fun StationsScreen(
     viewModel: StationsViewModel,
     onOpen: (String) -> Boolean,
-    onCopy: (String) -> Unit
+    onCopy: (String) -> Unit,
+    loadPreview: suspend (String) -> StationPreview? = StationArtwork::findPreview
 ) {
     val stations = viewModel.stations
     var unavailableUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -142,6 +143,7 @@ internal fun StationsScreen(
                     items(stations, key = Station::id) { station ->
                         StationCard(
                             station = station,
+                            loadPreview = loadPreview,
                             onOpen = {
                                 if (!onOpen(station.url)) unavailableUrl = station.url
                             },
@@ -177,6 +179,7 @@ internal fun StationsScreen(
         key(id) {
             StationEditor(
                 station = station,
+                loadPreview = loadPreview,
                 saving = viewModel.saving,
                 saveError = viewModel.saveError,
                 onChange = viewModel::clearSaveError,
@@ -188,8 +191,13 @@ internal fun StationsScreen(
 }
 
 @Composable
-private fun StationCard(station: Station, onOpen: () -> Unit, onEdit: () -> Unit) {
-    val preview = rememberStationPreview(station.url)
+private fun StationCard(
+    station: Station,
+    loadPreview: suspend (String) -> StationPreview?,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val preview = rememberStationPreview(station.url, loadPreview)
 
     Card {
         Column(Modifier.clickable(onClick = onOpen)) {
@@ -210,7 +218,10 @@ private fun StationCard(station: Station, onOpen: () -> Unit, onEdit: () -> Unit
 }
 
 @Composable
-private fun StationCover(preview: StationPreview?, modifier: Modifier = Modifier.fillMaxWidth()) {
+private fun StationCover(
+    preview: StationPreview?,
+    modifier: Modifier = Modifier.fillMaxWidth()
+) {
     val cover = MaterialTheme.colorScheme.surfaceVariant
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     var imageUrl by remember(preview) { mutableStateOf(preview?.imageUrl) }
@@ -238,12 +249,16 @@ private fun StationCover(preview: StationPreview?, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun rememberStationPreview(stationUrl: String?, debounce: Duration = Duration.ZERO): StationPreview? {
+private fun rememberStationPreview(
+    stationUrl: String?,
+    loadPreview: suspend (String) -> StationPreview?,
+    debounce: Duration = Duration.ZERO
+): StationPreview? {
     var preview by remember(stationUrl) { mutableStateOf<StationPreview?>(null) }
-    LaunchedEffect(stationUrl, debounce) {
+    LaunchedEffect(stationUrl, loadPreview, debounce) {
         if (stationUrl != null) {
             delay(debounce)
-            preview = StationArtwork.findPreview(stationUrl)
+            preview = loadPreview(stationUrl)
         }
     }
     return preview
@@ -252,6 +267,7 @@ private fun rememberStationPreview(stationUrl: String?, debounce: Duration = Dur
 @Composable
 private fun StationEditor(
     station: Station?,
+    loadPreview: suspend (String) -> StationPreview?,
     saving: Boolean,
     saveError: Int?,
     onChange: () -> Unit,
@@ -260,7 +276,7 @@ private fun StationEditor(
 ) {
     var url by rememberSaveable { mutableStateOf(station?.url.orEmpty()) }
     val stationUrl = url.trim().takeIf(::isStationUrl)
-    val preview = rememberStationPreview(stationUrl, debounce = 350.milliseconds)
+    val preview = rememberStationPreview(stationUrl, loadPreview, debounce = 350.milliseconds)
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },

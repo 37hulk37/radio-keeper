@@ -1,5 +1,6 @@
 package com.hulk.radio
 
+import android.util.Log
 import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,9 +33,11 @@ internal object StationArtwork {
         return withContext(requests) {
             val preview = try {
                 fetchPreview(stationUrl)
-            } catch (_: IOException) {
+            } catch (error: IOException) {
+                Log.d(TAG, "Apple Music page request failed: ${error.javaClass.simpleName}")
                 null
             } catch (_: URISyntaxException) {
+                Log.d(TAG, "Apple Music page returned an invalid redirect URL")
                 null
             }
             if (preview != null) cache.put(stationUrl, preview)
@@ -53,7 +56,7 @@ internal object StationArtwork {
                 connection.connectTimeout = 5_000
                 connection.readTimeout = 5_000
                 connection.setRequestProperty("Accept", "text/html")
-                when (connection.responseCode) {
+                when (val status = connection.responseCode) {
                     HttpURLConnection.HTTP_OK -> {
                         val page = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
                             val buffer = CharArray(8_192)
@@ -65,13 +68,18 @@ internal object StationArtwork {
                                 }
                             }
                         }
-                        return parsePage(page)
+                        return parsePage(page).also { preview ->
+                            if (preview == null) Log.d(TAG, "Apple Music page has no usable station metadata")
+                        }
                     }
                     301, 302, 303, 307, 308 -> {
                         val location = connection.getHeaderField("Location") ?: return null
                         url = stationUri.resolve(URI(location)).toString()
                     }
-                    else -> return null
+                    else -> {
+                        Log.d(TAG, "Apple Music page returned HTTP $status")
+                        return null
+                    }
                 }
             } finally {
                 connection.disconnect()
@@ -111,5 +119,6 @@ internal object StationArtwork {
         )
     }
 
+    private const val TAG = "StationArtwork"
     private const val MAX_PAGE_CHARS = 512 * 1024
 }
