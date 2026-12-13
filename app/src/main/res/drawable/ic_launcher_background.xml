@@ -1,14 +1,21 @@
-<?xml version='1.0' encoding='utf-8'?>
-<vector xmlns:aapt="http://schemas.android.com/aapt" xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Source artwork: design/launcher/radio-v2.svg -->
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Source artwork: design/launcher/radio-keeper-v3.svg -->
     <path android:pathData="M0 0H108V108H0Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="radial" android:centerX="52" android:centerY="50" android:gradientRadius="63">
-                <item android:offset="0" android:color="#F58D26" />
-                <item android:offset=".44" android:color="#A44917" />
-                <item android:offset=".77" android:color="#532210" />
-                <item android:offset="1" android:color="#26130F" />
-            </gradient>
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="13"
+                android:endX="75"
+                android:endY="100"
+                android:startColor="#084BE0"
+                android:endColor="#0536CB" />
         </aapt:attr>
     </path>
 </vector>

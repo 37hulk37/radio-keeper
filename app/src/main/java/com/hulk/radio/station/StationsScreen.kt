@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -151,21 +152,25 @@ private fun StationsContent(
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, top = 24.dp, end = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MenuButton(onClick = onOpenDrawer)
-                Text(
-                    stringResource(R.string.stations_title),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.headlineMedium
-                )
                 Button(
                     onClick = { viewModel.openEditor(0L) },
                     enabled = stations != null
                 ) { Text(stringResource(R.string.add_station)) }
             }
+            Text(
+                stringResource(R.string.stations_title),
+                modifier = Modifier
+                    .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 12.dp)
+                    .semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall
+            )
 
             when {
                 viewModel.loadFailed -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

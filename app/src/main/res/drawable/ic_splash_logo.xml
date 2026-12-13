@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Source artwork: design/launcher/radio-keeper-v3.svg -->
+    <!-- Keep the tile inside the circular system splash mask. -->
+    <path android:pathData="M40 26H68A14 14 0 0 1 82 40V68A14 14 0 0 1 68 82H40A14 14 0 0 1 26 68V40A14 14 0 0 1 40 26Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="30"
+                android:startY="13"
+                android:endX="75"
+                android:endY="100"
+                android:startColor="#084BE0"
+                android:endColor="#0536CB" />
+        </aapt:attr>
+    </path>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M40.5 62.75V44C40.5 42.05 41.8 40.55 43.55 39.9L61.45 34.55V45.2L44.95 50.2Q44.6 50.3 44.6 50.67V68.5C44.6 73.04 40.87 76.72 36.2 77.14C31.78 77.54 28.25 74.54 28.25 70.53C28.25 66.21 32.48 62.46 37.03 62.31Q38.85 62.25 40.5 62.75Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M66.95 50.68L70.86 47.55L71.28 47.9V64.2C71.28 68.97 67.7 72.88 62.89 73.51C57.87 74.17 53.75 71.06 53.75 66.54C53.75 62.24 58.18 58.12 62.94 57.87Q65.14 57.75 66.95 58.35Z" />
+        <path android:pathData="M65.85 31H75.97C77.53 31 78.86 32.34 78.86 33.89V48.24C78.86 49.51 77.47 50.2 76.51 49.38L70.9 45.18L65.25 49.45C64.32 50.21 62.95 49.54 62.95 48.26V33.89C62.95 32.34 64.28 31 65.85 31Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="65"
+                    android:startY="29"
+                    android:endX="81"
+                    android:endY="51"
+                    android:startColor="#FFBE22"
+                    android:endColor="#FFB316" />
+            </aapt:attr>
+        </path>
+    </group>
+</vector>
