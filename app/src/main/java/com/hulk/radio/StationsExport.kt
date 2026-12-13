@@ -14,11 +14,22 @@ internal fun writeStationsExport(
     output.bufferedWriter(Charsets.UTF_8).use { writer ->
         stations.forEachIndexed { index, station ->
             if (index > 0) writer.newLine()
-            val name = station.name.replace(Regex("[\\r\\n]+"), " ")
+            val name = station.name.ifBlank {
+                StationArtwork.cachedTitle(station.url) ?: titleFromUrl(station.url)
+            }.replace('\r', ' ').replace('\n', ' ')
             if (name.isNotBlank()) {
                 writer.appendLine(name)
             }
             writer.appendLine(station.url)
         }
+    }
+}
+
+private fun titleFromUrl(url: String): String {
+    val segments = Uri.parse(url).pathSegments
+    val stationIndex = segments.indexOf("station")
+    if (stationIndex == -1 || stationIndex + 2 >= segments.size) return ""
+    return segments[stationIndex + 1].split('-').joinToString(" ") { word ->
+        word.replaceFirstChar { it.titlecase() }
     }
 }

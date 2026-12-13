@@ -62,7 +62,7 @@ internal class StationsViewModel(
         saveError = null
     }
 
-    fun saveStation(url: String, name: String) {
+    fun saveStation(url: String) {
         val id = editorId ?: return
         if (saving) return
 
@@ -71,14 +71,14 @@ internal class StationsViewModel(
             saveError = R.string.invalid_station_url
             return
         }
-        val trimmedName = name.trim()
+        val savedName = stations?.firstOrNull { it.id == id && it.url == trimmedUrl }?.name.orEmpty()
         saving = true
         saveError = null
         viewModelScope.launch {
             try {
                 val updated = withContext(Dispatchers.IO) {
                     StationStore(appContext).use { store ->
-                        if (store.save(id, trimmedUrl, trimmedName)) store.list() else null
+                        if (store.save(id, trimmedUrl, savedName)) store.list() else null
                     }
                 }
                 if (updated == null) {

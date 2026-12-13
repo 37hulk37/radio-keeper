@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -43,10 +44,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 internal fun StationsScreen(
@@ -183,19 +189,13 @@ internal fun StationsScreen(
 
 @Composable
 private fun StationCard(station: Station, onOpen: () -> Unit, onEdit: () -> Unit) {
-    val cover = MaterialTheme.colorScheme.surfaceVariant
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val preview = rememberStationPreview(station.url)
+
     Card {
         Column(Modifier.clickable(onClick = onOpen)) {
-            Canvas(Modifier.fillMaxWidth().aspectRatio(1f).background(cover)) {
-                val stroke = Stroke(width = 1.5.dp.toPx())
-                drawCircle(ink.copy(alpha = 0.24f), size.minDimension * 0.34f, style = stroke)
-                drawCircle(ink.copy(alpha = 0.42f), size.minDimension * 0.23f, style = stroke)
-                drawCircle(ink.copy(alpha = 0.68f), size.minDimension * 0.12f, style = stroke)
-                drawCircle(ink, size.minDimension * 0.035f, Offset(size.width / 2, size.height / 2))
-            }
+            StationCover(preview)
             Text(
-                text = station.name.ifBlank { station.url },
+                text = station.name.ifBlank { preview?.title ?: station.url },
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
@@ -210,16 +210,57 @@ private fun StationCard(station: Station, onOpen: () -> Unit, onEdit: () -> Unit
 }
 
 @Composable
+private fun StationCover(preview: StationPreview?, modifier: Modifier = Modifier.fillMaxWidth()) {
+    val cover = MaterialTheme.colorScheme.surfaceVariant
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    var imageUrl by remember(preview) { mutableStateOf(preview?.imageUrl) }
+
+    Box(modifier.aspectRatio(1f)) {
+        Canvas(Modifier.matchParentSize().background(cover)) {
+            val stroke = Stroke(width = 1.5.dp.toPx())
+            drawCircle(ink.copy(alpha = 0.24f), size.minDimension * 0.34f, style = stroke)
+            drawCircle(ink.copy(alpha = 0.42f), size.minDimension * 0.23f, style = stroke)
+            drawCircle(ink.copy(alpha = 0.68f), size.minDimension * 0.12f, style = stroke)
+            drawCircle(ink, size.minDimension * 0.035f, Offset(size.width / 2, size.height / 2))
+        }
+        imageUrl?.let { currentImageUrl ->
+            AsyncImage(
+                model = currentImageUrl,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+                onError = {
+                    imageUrl = preview?.fallbackImageUrl?.takeUnless { it == currentImageUrl }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun rememberStationPreview(stationUrl: String?, debounce: Duration = Duration.ZERO): StationPreview? {
+    var preview by remember(stationUrl) { mutableStateOf<StationPreview?>(null) }
+    LaunchedEffect(stationUrl, debounce) {
+        if (stationUrl != null) {
+            delay(debounce)
+            preview = StationArtwork.findPreview(stationUrl)
+        }
+    }
+    return preview
+}
+
+@Composable
 private fun StationEditor(
     station: Station?,
     saving: Boolean,
     saveError: Int?,
     onChange: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
+    onSave: (String) -> Unit
 ) {
     var url by rememberSaveable { mutableStateOf(station?.url.orEmpty()) }
-    var name by rememberSaveable { mutableStateOf(station?.name.orEmpty()) }
+    val stationUrl = url.trim().takeIf(::isStationUrl)
+    val preview = rememberStationPreview(stationUrl, debounce = 350.milliseconds)
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
@@ -246,14 +287,22 @@ private fun StationEditor(
                         saveError == R.string.station_already_saved,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                 )
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.station_name)) },
-                    singleLine = true,
-                    enabled = !saving
-                )
+                if (stationUrl != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StationCover(preview, Modifier.size(72.dp))
+                        preview?.title?.let { title ->
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
                 if (saveError != null) {
                     Text(stringResource(saveError), color = MaterialTheme.colorScheme.error)
                 }
@@ -262,7 +311,7 @@ private fun StationEditor(
         confirmButton = {
             Button(
                 enabled = !saving,
-                onClick = { onSave(url, name) }
+                onClick = { onSave(url) }
             ) { Text(stringResource(R.string.save_station)) }
         },
         dismissButton = {

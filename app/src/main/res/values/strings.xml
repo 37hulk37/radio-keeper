@@ -8,7 +8,6 @@
     <string name="empty_stations_title">Здесь будут ваши станции</string>
     <string name="empty_stations_hint">Скопируйте ссылку на станцию в Apple Music и вставьте её через «Добавить».</string>
     <string name="station_url">Ссылка на станцию</string>
-    <string name="station_name">Название (необязательно)</string>
     <string name="save_station">Сохранить</string>
     <string name="cancel">Отмена</string>
     <string name="copy_link">Скопировать ссылку</string>
