@@ -2,6 +2,8 @@ package com.hulk.radio
 
 import android.net.Uri
 import com.hulk.radio.export.writeStationsExport
+import com.hulk.radio.station.EXAMPLE_STATION_URL
+import com.hulk.radio.station.Station
 import org.junit.Assert.assertEquals
 import org.junit.Ignore
 import org.junit.Rule
@@ -23,7 +25,10 @@ class StationsExportTest {
     fun writesUtf8WithOriginalLinksAndSeparatedEntries() {
         val chillUrl = "https://music.apple.com/tr/station/apple-music-chill/ra.1740614260?l=tr&at=example"
         val personalUrl = "https://music.apple.com/us/station/discovery-station/ra.example"
-        val text = export(listOf(Station(1, chillUrl, "Вечерний эфир"), Station(2, personalUrl, "Открытия")))
+        val text = export(listOf(
+            Station(1, chillUrl, "Вечерний эфир"),
+            Station(2, personalUrl, "Открытия")
+        ))
 
         assertEquals("Вечерний эфир\n$chillUrl\n\nОткрытия\n$personalUrl\n", text)
     }
@@ -45,7 +50,7 @@ class StationsExportTest {
         )
 
         assertEquals(
-            "Моё радио\n$chillUrl\n\nLive on Apple Music 1\n$EXAMPLE_STATION_URL\n\n" +
+            "Моё радио\n$chillUrl\n\nLive on Apple Music 1\n${EXAMPLE_STATION_URL}\n\n" +
                 "Discovery Station\n$discoveryUrl\n\n$idOnlyUrl\n",
             text
         )

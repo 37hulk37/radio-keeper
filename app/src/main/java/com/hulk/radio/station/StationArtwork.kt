@@ -1,4 +1,4 @@
-package com.hulk.radio
+package com.hulk.radio.station
 
 import android.util.Log
 import android.util.LruCache

@@ -1,4 +1,4 @@
-package com.hulk.radio
+package com.hulk.radio.station
 
 import android.app.Activity
 import android.content.ActivityNotFoundException

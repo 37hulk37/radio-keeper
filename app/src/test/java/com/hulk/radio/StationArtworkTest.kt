@@ -1,5 +1,7 @@
 package com.hulk.radio
 
+import com.hulk.radio.station.StationArtwork
+import com.hulk.radio.station.StationPreview
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

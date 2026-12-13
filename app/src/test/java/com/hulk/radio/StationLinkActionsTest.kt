@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import com.hulk.radio.station.EXAMPLE_STATION_URL
+import com.hulk.radio.station.StationLinkActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,7 +21,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class StationLinkActionsTest {
-    private val url = "$EXAMPLE_STATION_URL?l=ru&at=example"
+    private val url = "${EXAMPLE_STATION_URL}?l=ru&at=example"
 
     @Test
     fun opensAppleMusicWithoutStartingAvailableBrowser() {

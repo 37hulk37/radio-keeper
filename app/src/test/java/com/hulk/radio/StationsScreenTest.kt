@@ -19,11 +19,19 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.ViewModelProvider
+import com.hulk.radio.station.EXAMPLE_STATION_URL
+import com.hulk.radio.station.Station
+import com.hulk.radio.station.StationPreview
+import com.hulk.radio.station.StationStore
+import com.hulk.radio.station.StationsScreen
+import com.hulk.radio.station.StationsViewModel
 import com.hulk.radio.ui.theme.AppleradioTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -205,6 +213,20 @@ class StationsScreenTest {
         waitForText(CHILL_TITLE)
         compose.waitForIdle()
         assertEquals(CHILL_TITLE, savedStations().single().preview?.title)
+    }
+
+    @Test
+    fun opensSyncScreenFromDrawer() {
+        showScreen()
+        waitForText(R.string.empty_stations_title)
+
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.account))
+            .performClick()
+        node(R.string.sync_title).performClick()
+
+        node(R.string.sync_choose_file).assertIsDisplayed()
+        node(R.string.sync_create_file).assertIsDisplayed()
+        node(R.string.sync_explanation).assertIsDisplayed()
     }
 
     private fun showScreen(

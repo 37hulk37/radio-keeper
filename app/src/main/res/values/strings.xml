@@ -21,4 +21,23 @@
     <string name="export_stations">Экспорт списка</string>
     <string name="export_stations_saved">Файл со станциями сохранён.</string>
     <string name="export_stations_failed">Не удалось сохранить файл со станциями.</string>
+    <string name="account">Аккаунт</string>
+    <string name="account_title">Войти в аккаунт</string>
+    <string name="sync_title">Синхронизация</string>
+    <string name="sync_connected">Файл подключён</string>
+    <string name="sync_not_connected">Файл в облаке не выбран</string>
+    <string name="sync_explanation">Выберите файл apple-radio.json в приложении Яндекс.Диска, Google Диска или другого облака. Приложение будет обновлять этот файл само, а облачное приложение — отправлять его на сервер.</string>
+    <string name="sync_choose_file">Выбрать файл</string>
+    <string name="sync_create_file">Создать файл</string>
+    <string name="sync_save">Сохранить на диск</string>
+    <string name="sync_import">Импортировать с диска</string>
+    <string name="sync_auto">Обновлять автоматически</string>
+    <string name="sync_disconnect">Отключить файл</string>
+    <string name="sync_saved">Список сохранён в файл.</string>
+    <string name="sync_save_failed">Не удалось записать файл.</string>
+    <string name="sync_import_failed">Не удалось прочитать файл.</string>
+    <string name="sync_import_nothing_new">Новых станций нет.</string>
+    <string name="sync_import_added">Импортировано станций: %1$d</string>
+    <string name="sync_disconnected">Файл отключён.</string>
+    <string name="back">Назад</string>
 </resources>
