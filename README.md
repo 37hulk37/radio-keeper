@@ -1,5 +1,7 @@
 # Radio Keeper
 
+[![Build and Release APK](https://github.com/37hulk37/radio-keeper/actions/workflows/build-apk.yml/badge.svg)](https://github.com/37hulk37/radio-keeper/actions/workflows/build-apk.yml)
+
 Android-приложение для закладок на радиостанции Apple Music. Вставь ссылку на станцию, чтобы сохранить её, и нажми на карточку, чтобы вернуться к прослушиванию в Apple Music. Если переход в приложение недоступен, ссылка откроется в браузере.
 
 - Добавляй станции по ссылке и редактируй сохранённые ссылки.
