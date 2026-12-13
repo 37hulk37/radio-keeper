@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">apple-radio</string>
+    <string name="app_name">RadioKeeper</string>
     <string name="stations_title">Мои радио</string>
     <string name="unknown_station">Станция</string>
     <string name="add_station">Добавить</string>
