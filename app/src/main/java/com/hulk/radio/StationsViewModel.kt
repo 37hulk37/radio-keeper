@@ -2,7 +2,6 @@ package com.hulk.radio
 
 import android.app.Application
 import android.database.sqlite.SQLiteException
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 internal class StationsViewModel(
     application: Application,
@@ -95,29 +93,30 @@ internal class StationsViewModel(
         }
     }
 
-    fun exportStations(destination: Uri) {
-        if (exporting) return
-        val snapshot = stations
-        exporting = true
-        exportMessage = null
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val saved = snapshot ?: StationStore(appContext).use { it.list() }
-                    writeStationsExport(appContext.contentResolver, destination, saved)
-                }
-                exportMessage = R.string.export_stations_saved
-            } catch (_: IOException) {
-                exportMessage = R.string.export_stations_failed
-            } catch (_: SecurityException) {
-                exportMessage = R.string.export_stations_failed
-            } catch (_: SQLiteException) {
-                exportMessage = R.string.export_stations_failed
-            } finally {
-                exporting = false
-            }
-        }
-    }
+    //todo: refactor architecture
+//    fun exportStations(destination: Uri) {
+//        if (exporting) return
+//        val snapshot = stations
+//        exporting = true
+//        exportMessage = null
+//        viewModelScope.launch {
+//            try {
+//                withContext(Dispatchers.IO) {
+//                    val saved = snapshot ?: StationStore(appContext).use { it.list() }
+//                    writeStationsExport(appContext.contentResolver, destination, saved)
+//                }
+//                exportMessage = R.string.export_stations_saved
+//            } catch (_: IOException) {
+//                exportMessage = R.string.export_stations_failed
+//            } catch (_: SecurityException) {
+//                exportMessage = R.string.export_stations_failed
+//            } catch (_: SQLiteException) {
+//                exportMessage = R.string.export_stations_failed
+//            } finally {
+//                exporting = false
+//            }
+//        }
+//    }
 
     fun clearExportMessage() {
         exportMessage = null

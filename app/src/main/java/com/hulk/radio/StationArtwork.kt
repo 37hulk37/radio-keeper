@@ -23,14 +23,14 @@ internal object StationArtwork {
         """<script\b(?=[^>]*\sid\s*=\s*(["']?)schema:radio-station\1(?=[\s>]))[^>]*>([\s\S]*?)</script\s*>""",
         RegexOption.IGNORE_CASE
     )
-    private val requests = Dispatchers.IO.limitedParallelism(4)
+    private val requestsCtx = Dispatchers.IO.limitedParallelism(4)
 
     fun cachedTitle(stationUrl: String): String? = cache.get(stationUrl)?.title
 
     suspend fun findPreview(stationUrl: String): StationPreview? {
         cache.get(stationUrl)?.let { return it }
 
-        return withContext(requests) {
+        return withContext(requestsCtx) {
             val preview = try {
                 fetchPreview(stationUrl)
             } catch (error: IOException) {
