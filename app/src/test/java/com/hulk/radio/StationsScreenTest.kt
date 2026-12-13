@@ -27,6 +27,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.hulk.radio.ui.theme.AppleradioTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -59,7 +60,6 @@ class StationsScreenTest {
     fun rejectsInvalidLinkThenPreviewsAndSavesValidStation() {
         showScreen()
         waitForText(R.string.empty_stations_title)
-        node(R.string.export_stations).assertDoesNotExist()
         node(R.string.add_station).performClick()
 
         compose.onNode(hasSetTextAction()).performTextReplacement("https://example.com/station")
@@ -73,7 +73,6 @@ class StationsScreenTest {
         waitUntilEditorCloses(R.string.add_station_title)
 
         compose.onNodeWithText(CHILL_TITLE).assertIsDisplayed()
-        node(R.string.export_stations).assertIsDisplayed()
         assertEquals(CHILL_URL, savedStations().single().url)
     }
 
@@ -107,7 +106,10 @@ class StationsScreenTest {
 
         compose.onNodeWithText(CHILL_TITLE).assertDoesNotExist()
         compose.onNodeWithText(APPLE_MUSIC_1_TITLE).assertIsDisplayed()
-        assertEquals(Station(originalId, EXAMPLE_STATION_URL, ""), savedStations().single())
+        val saved = savedStations().single()
+        assertEquals(originalId, saved.id)
+        assertEquals(EXAMPLE_STATION_URL, saved.url)
+        assertEquals(APPLE_MUSIC_1_TITLE, saved.preview?.title)
     }
 
     @Test
@@ -134,6 +136,7 @@ class StationsScreenTest {
         }
     }
 
+    @Ignore("Экспорт станций временно убран из интерфейса")
     @Test
     fun exportWritesFileReturnedByDocumentPicker() {
         val file = temporaryFolder.newFile("stations.txt")
@@ -166,21 +169,66 @@ class StationsScreenTest {
         assertTrue(savedStations().isEmpty())
     }
 
+    @Test
+    fun showsReadableNameUntilMetadataArrives() {
+        showScreen(existingUrl = CHILL_URL, loadPreview = { null })
+
+        waitForText(CHILL_TITLE)
+        compose.onNodeWithText(CHILL_URL).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsSavedPreviewWithoutWaitingForNetwork() {
+        var requests = 0
+        showScreen(
+            existingUrl = CHILL_URL,
+            preview = StationPreview(CHILL_TITLE, null, null),
+            loadPreview = {
+                requests++
+                null
+            }
+        )
+
+        compose.onNodeWithText(CHILL_TITLE).assertIsDisplayed()
+        assertEquals(0, requests)
+    }
+
+    @Test
+    fun failedRefreshKeepsCachedPreview() {
+        showScreen(
+            existingUrl = CHILL_URL,
+            preview = StationPreview(CHILL_TITLE, null, null),
+            previewFetchedAt = 0,
+            loadPreview = { null }
+        )
+
+        waitForText(CHILL_TITLE)
+        compose.waitForIdle()
+        assertEquals(CHILL_TITLE, savedStations().single().preview?.title)
+    }
+
     private fun showScreen(
         existingUrl: String? = null,
+        preview: StationPreview? = null,
+        previewFetchedAt: Long = preview?.let { System.currentTimeMillis() } ?: 0,
         picker: RecordingDocumentPicker? = null,
         onOpen: (String) -> Boolean = { true },
-        onCopy: (String) -> Unit = {}
+        onCopy: (String) -> Unit = {},
+        loadPreview: suspend (String) -> StationPreview? = metadata
     ) {
         if (existingUrl != null) {
-            assertTrue(StationStore(compose.activity.applicationContext).use { it.save(0, existingUrl, "") })
+            assertTrue(
+                StationStore(compose.activity.applicationContext).use {
+                    it.save(0, existingUrl, "", preview, previewFetchedAt)
+                }
+            )
         }
         val viewModel = compose.runOnUiThread {
             ViewModelProvider(compose.activity)[StationsViewModel::class.java]
         }
         val content: @Composable () -> Unit = {
             AppleradioTheme {
-                StationsScreen(viewModel, onOpen, onCopy, loadPreview = metadata)
+                StationsScreen(viewModel, onOpen, onCopy, loadPreview = loadPreview)
             }
         }
         restoration.setContent {

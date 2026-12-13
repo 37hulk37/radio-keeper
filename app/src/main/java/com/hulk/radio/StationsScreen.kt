@@ -165,9 +165,11 @@ internal fun StationsScreen(
                             verticalArrangement = Arrangement.spacedBy(GridVerticalSpacing)
                         ) {
                             items(stations, key = Station::id) { station ->
+                                LaunchedEffect(station.url) {
+                                    viewModel.refreshPreviewIfNeeded(station, loadPreview)
+                                }
                                 StationCard(
                                     station = station,
-                                    loadPreview = loadPreview,
                                     onOpen = {
                                         if (!onOpen(station.url)) unavailableUrl = station.url
                                     },
@@ -297,17 +299,20 @@ private val GridBottomPadding = 24.dp
 @Composable
 private fun StationCard(
     station: Station,
-    loadPreview: suspend (String) -> StationPreview?,
     onOpen: () -> Unit,
     onEdit: () -> Unit
 ) {
-    val preview = rememberStationPreview(station.url, loadPreview)
+    val preview = station.preview
+    val unknownName = stringResource(R.string.unknown_station)
+    val title = station.name
+        .ifBlank { preview?.title ?: readableStationName(station.url) }
+        .ifBlank { unknownName }
 
     Card {
         Column(Modifier.clickable(onClick = onOpen)) {
             StationCover(preview)
             Text(
-                text = station.name.ifBlank { preview?.title ?: station.url },
+                text = title,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
@@ -356,9 +361,10 @@ private fun StationCover(
 private fun rememberStationPreview(
     stationUrl: String?,
     loadPreview: suspend (String) -> StationPreview?,
+    initial: StationPreview? = null,
     debounce: Duration = Duration.ZERO
 ): StationPreview? {
-    var preview by remember(stationUrl) { mutableStateOf<StationPreview?>(null) }
+    var preview by remember(stationUrl) { mutableStateOf(initial) }
     LaunchedEffect(stationUrl, loadPreview, debounce) {
         if (stationUrl != null) {
             delay(debounce)
@@ -376,11 +382,16 @@ private fun StationEditor(
     saveError: Int?,
     onChange: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit
+    onSave: (String, StationPreview?) -> Unit
 ) {
     var url by rememberSaveable { mutableStateOf(station?.url.orEmpty()) }
     val stationUrl = url.trim().takeIf(::isStationUrl)
-    val preview = rememberStationPreview(stationUrl, loadPreview, debounce = 350.milliseconds)
+    val preview = rememberStationPreview(
+        stationUrl = stationUrl,
+        loadPreview = loadPreview,
+        initial = station?.preview?.takeIf { station.url == stationUrl },
+        debounce = 350.milliseconds
+    )
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
@@ -431,7 +442,7 @@ private fun StationEditor(
         confirmButton = {
             Button(
                 enabled = !saving,
-                onClick = { onSave(url) }
+                onClick = { onSave(url, preview) }
             ) { Text(stringResource(R.string.save_station)) }
         },
         dismissButton = {
