@@ -72,7 +72,7 @@
 
 **Бейдж в README.** Показывает статус workflow сборки и публикации APK.
 
-**Модульные тесты на pull request.** Отдельный [workflow](.github/workflows/test.yml) запускает `./gradlew :app:testDebugUnitTest` при открытии и обновлении pull request. Команда успешно прошла локально, запуск на GitHub ещё предстоит проверить.
+**Модульные тесты на pull request.** Отдельный [workflow](.github/workflows/test.yml) запускает `./gradlew :app:testDebugUnitTest` при открытии и обновлении pull request. Команда успешно прошла локально. Первый запуск на GitHub остановился на отдельном вызове `sdkmanager`. Этот шаг убран, поскольку сборка APK на том же образе раннера использует предустановленный Android SDK. Исправленный workflow предстоит проверить на GitHub.
 
 ### 5. Экспорт списка и отложенная синхронизация
 

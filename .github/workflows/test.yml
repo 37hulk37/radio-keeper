@@ -23,8 +23,5 @@ jobs:
           distribution: temurin
           cache: gradle
 
-      - name: Install Android SDK Platform 37
-        run: sdkmanager "platforms;android-37"
-
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest
