@@ -34,8 +34,6 @@ internal object StationArtwork {
                 fetchPreview(stationUrl)
             } catch (_: IOException) {
                 null
-            } catch (_: JSONException) {
-                null
             } catch (_: URISyntaxException) {
                 null
             }
@@ -67,8 +65,7 @@ internal object StationArtwork {
                                 }
                             }
                         }
-                        val schema = radioSchema.find(page)?.groupValues?.get(2) ?: return null
-                        return parsePreview(JSONObject(schema))
+                        return parsePage(page)
                     }
                     301, 302, 303, 307, 308 -> {
                         val location = connection.getHeaderField("Location") ?: return null
@@ -83,10 +80,20 @@ internal object StationArtwork {
         return null
     }
 
-    private fun parsePreview(schema: JSONObject): StationPreview? {
+    internal fun parsePage(page: String): StationPreview? {
+        val metadata = radioSchema.find(page)?.groupValues?.get(2) ?: return null
+        val schema = try {
+            JSONObject(metadata)
+        } catch (_: JSONException) {
+            return null
+        }
         val title = schema.optString("name").takeIf(String::isNotBlank)
-        val image = URI(schema.optString("image"))
-        val source = image.takeIf {
+        val image = try {
+            URI(schema.optString("image"))
+        } catch (_: URISyntaxException) {
+            null
+        }
+        val source = image?.takeIf {
             it.scheme.equals("https", ignoreCase = true) &&
                 it.host.orEmpty().endsWith(".mzstatic.com", ignoreCase = true) &&
                 it.userInfo == null && (it.port == -1 || it.port == 443)
