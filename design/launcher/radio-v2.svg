@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="108" height="108" viewBox="0 0 108 108"
+     role="img" aria-labelledby="title description">
+  <title id="title">Apple Radio — иконка v2</title>
+  <desc id="description">Ретрорадио в металлическом корпусе с янтарной шкалой на тёплом фоне.</desc>
+  <defs>
+    <radialGradient id="amber" gradientUnits="userSpaceOnUse" cx="52" cy="50" r="63">
+      <stop offset="0" stop-color="#F58D26"/>
+      <stop offset=".44" stop-color="#A44917"/>
+      <stop offset=".77" stop-color="#532210"/>
+      <stop offset="1" stop-color="#26130F"/>
+    </radialGradient>
+    <linearGradient id="case" gradientUnits="userSpaceOnUse" x1="31" y1="37" x2="71" y2="75">
+      <stop offset="0" stop-color="#FFF1D1"/>
+      <stop offset=".28" stop-color="#BB9671"/>
+      <stop offset=".54" stop-color="#F5DCC0"/>
+      <stop offset="1" stop-color="#8B6147"/>
+    </linearGradient>
+    <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="46" y1="59" x2="46" y2="72">
+      <stop offset="0" stop-color="#E9CAAA"/>
+      <stop offset=".48" stop-color="#AE886C"/>
+      <stop offset="1" stop-color="#79503A"/>
+    </linearGradient>
+    <linearGradient id="leather" gradientUnits="userSpaceOnUse" x1="54" y1="29" x2="54" y2="43">
+      <stop offset="0" stop-color="#734534"/>
+      <stop offset=".42" stop-color="#3C2118"/>
+      <stop offset="1" stop-color="#20120F"/>
+    </linearGradient>
+    <linearGradient id="dial" gradientUnits="userSpaceOnUse" x1="54" y1="61" x2="54" y2="70">
+      <stop offset="0" stop-color="#38140A"/>
+      <stop offset=".58" stop-color="#67220B"/>
+      <stop offset="1" stop-color="#B6530C"/>
+    </linearGradient>
+    <linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="33" y1="61" x2="39" y2="71">
+      <stop offset="0" stop-color="#FFF0CF"/>
+      <stop offset=".5" stop-color="#A67147"/>
+      <stop offset="1" stop-color="#EDBF89"/>
+    </linearGradient>
+  </defs>
+
+  <g id="background" inkscape:groupmode="layer" inkscape:label="Background">
+    <path d="M0 0H108V108H0Z" fill="url(#amber)"/>
+  </g>
+
+  <g id="foreground" inkscape:groupmode="layer" inkscape:label="Foreground">
+    <!-- Feet and carry handle -->
+    <path d="M34 71H43L42 77H35Z M65 71H74L73 77H66Z" fill="#573221"/>
+    <path d="M37 40V36C37 31.7 47 29 54 29S71 31.7 71 36V40H66V36.9C63.2 35.1 58.2 34 54 34S44.8 35.1 42 36.9V40Z" fill="url(#leather)"/>
+    <path d="M40 34.7C43.8 31.8 49.2 30.5 54 30.5S64.2 31.8 68 34.7" fill="none" stroke="#C18358" stroke-width="1" stroke-linecap="round"/>
+    <path d="M36 36H42V42H36Z M66 36H72V42H66Z" fill="#BB9069"/>
+
+    <!-- Metal body and speaker grille -->
+    <path d="M35 39H73C79.1 39 83 43.1 83 49V65C83 71.4 79 75 73 75H35C29 75 25 71.4 25 65V49C25 43.1 28.9 39 35 39Z" fill="url(#case)" stroke="#5B301D" stroke-width="1"/>
+    <path d="M35 43H73C77.3 43 79 45.7 79 49V65C79 69 77 71 73 71H35C31 71 29 69 29 65V49C29 45.7 30.7 43 35 43Z" fill="#271916"/>
+    <path d="M35 47H73 M33 50H75 M33 53H75 M33 56H75" fill="none" stroke="#6E5243" stroke-width="1.25" stroke-linecap="round"/>
+
+    <!-- Tuning panel, illuminated scale and knobs -->
+    <path d="M30 59H78V65C78 68.5 76.3 70.5 73 70.5H35C31.7 70.5 30 68.5 30 65Z" fill="url(#face)"/>
+    <path d="M30 59H78" fill="none" stroke="#FFF0D5" stroke-width="1"/>
+    <path d="M45 61H63Q66 61 66 64V67Q66 70 63 70H45Q42 70 42 67V64Q42 61 45 61Z" fill="url(#dial)" stroke="#EDA251" stroke-width="1.1"/>
+    <path d="M45 67H63 M46 67V65 M49 67V64 M52 67V65 M58 67V65 M61 67V64" fill="none" stroke="#FFBE52" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M55 62.5V68.5" fill="none" stroke="#FFF0A3" stroke-width="1.35" stroke-linecap="round"/>
+    <path d="M35.5 61.2A4.3 4.3 0 1 1 35.5 69.8A4.3 4.3 0 1 1 35.5 61.2Z M72.5 61.2A4.3 4.3 0 1 1 72.5 69.8A4.3 4.3 0 1 1 72.5 61.2Z" fill="#432820"/>
+    <path d="M35.5 62.35A3.15 3.15 0 1 1 35.5 68.65A3.15 3.15 0 1 1 35.5 62.35Z" fill="url(#metal)"/>
+    <path d="M35.5 62.35A3.15 3.15 0 1 1 35.5 68.65A3.15 3.15 0 1 1 35.5 62.35Z" fill="url(#metal)" transform="translate(37 0)"/>
+  </g>
+
+  <g id="monochrome" inkscape:groupmode="layer" inkscape:label="Monochrome" display="none" fill="#FFFFFF">
+    <path d="M37 40V36C37 31.7 47 29 54 29S71 31.7 71 36V40H66V36.9C63.2 35.1 58.2 34 54 34S44.8 35.1 42 36.9V40Z M34 73H43L42 77H35Z M65 73H74L73 77H66Z"/>
+    <path fill-rule="evenodd" d="M35 39H73C79.1 39 83 43.1 83 49V65C83 71.4 79 75 73 75H35C29 75 25 71.4 25 65V49C25 43.1 28.9 39 35 39Z
+      M35 45H73Q77 45 77 49V52H31V49Q31 45 35 45Z M31 54H77V57H31Z
+      M45 62H63Q65 62 65 64V67Q65 69 63 69H45Q43 69 43 67V64Q43 62 45 62Z
+      M35.5 62.3A3.2 3.2 0 1 1 35.5 68.7A3.2 3.2 0 1 1 35.5 62.3Z
+      M72.5 62.3A3.2 3.2 0 1 1 72.5 68.7A3.2 3.2 0 1 1 72.5 62.3Z"/>
+  </g>
+</svg>

@@ -4,8 +4,9 @@ import android.net.Uri
 import com.hulk.radio.export.writeStationsExport
 import com.hulk.radio.station.EXAMPLE_STATION_URL
 import com.hulk.radio.station.Station
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,20 +21,25 @@ class StationsExportTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
-    @Ignore("Экспорт станций временно убран из интерфейса")
     @Test
-    fun writesUtf8WithOriginalLinksAndSeparatedEntries() {
+    fun writesVersionedUtf8JsonWithOriginalLinksAndNames() {
         val chillUrl = "https://music.apple.com/tr/station/apple-music-chill/ra.1740614260?l=tr&at=example"
         val personalUrl = "https://music.apple.com/us/station/discovery-station/ra.example"
         val text = export(listOf(
             Station(1, chillUrl, "Вечерний эфир"),
-            Station(2, personalUrl, "Открытия")
+            Station(2, personalUrl, "Открытия: \"ночной эфир\"")
         ))
 
-        assertEquals("Вечерний эфир\n$chillUrl\n\nОткрытия\n$personalUrl\n", text)
+        val json = JSONObject(text)
+        val entries = json.getJSONArray("stations")
+        assertEquals(1, json.getInt("version"))
+        assertEquals(2, entries.length())
+        assertEquals(chillUrl, entries.getJSONObject(0).getString("url"))
+        assertEquals("Вечерний эфир", entries.getJSONObject(0).getString("name"))
+        assertEquals(personalUrl, entries.getJSONObject(1).getString("url"))
+        assertEquals("Открытия: \"ночной эфир\"", entries.getJSONObject(1).getString("name"))
     }
 
-    @Ignore("Экспорт станций временно убран из интерфейса")
     @Test
     fun prefersSavedNameThenMetadataThenReadableUrl() {
         val chillUrl = "https://music.apple.com/tr/station/apple-music-chill/ra.1740614260"
@@ -49,15 +55,16 @@ class StationsExportTest {
             mapOf(chillUrl to "Apple Music Chill", EXAMPLE_STATION_URL to "Live on Apple Music 1")
         )
 
-        assertEquals(
-            "Моё радио\n$chillUrl\n\nLive on Apple Music 1\n${EXAMPLE_STATION_URL}\n\n" +
-                "Discovery Station\n$discoveryUrl\n\n$idOnlyUrl\n",
-            text
-        )
+        val entries = JSONObject(text).getJSONArray("stations")
+        assertEquals("Моё радио", entries.getJSONObject(0).getString("name"))
+        assertEquals("Live on Apple Music 1", entries.getJSONObject(1).getString("name"))
+        assertEquals("Discovery Station", entries.getJSONObject(2).getString("name"))
+        assertEquals(idOnlyUrl, entries.getJSONObject(3).getString("url"))
+        assertFalse(entries.getJSONObject(3).has("name"))
     }
 
     private fun export(stations: List<Station>, cachedTitles: Map<String, String> = emptyMap()): String {
-        val file = temporaryFolder.newFile("stations.txt")
+        val file = temporaryFolder.newFile("stations.json")
         val resolver = RuntimeEnvironment.getApplication().contentResolver
         writeStationsExport(resolver, Uri.fromFile(file), stations, cachedTitles::get)
         return file.readText(Charsets.UTF_8)

@@ -14,12 +14,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,10 +32,11 @@ import com.hulk.radio.station.StationPreview
 import com.hulk.radio.station.StationStore
 import com.hulk.radio.station.StationsScreen
 import com.hulk.radio.station.StationsViewModel
+import com.hulk.radio.sync.StationSyncFile
+import com.hulk.radio.sync.SyncEntry
 import com.hulk.radio.ui.theme.AppleradioTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -144,21 +145,23 @@ class StationsScreenTest {
         }
     }
 
-    @Ignore("Экспорт станций временно убран из интерфейса")
     @Test
     fun exportWritesFileReturnedByDocumentPicker() {
-        val file = temporaryFolder.newFile("stations.txt")
+        val file = temporaryFolder.newFile("stations.json")
         val picker = RecordingDocumentPicker(compose.activity, Uri.fromFile(file))
         showScreen(existingUrl = CHILL_URL, picker = picker)
-        waitForText(R.string.export_stations)
+        waitForText(CHILL_TITLE)
+        openExport()
         node(R.string.export_stations).performClick()
 
-        val expected = "$CHILL_TITLE\n$CHILL_URL\n"
-        compose.waitUntil(timeoutMillis = 5_000) { file.readText(Charsets.UTF_8) == expected }
+        val expected = listOf(SyncEntry(CHILL_URL, CHILL_TITLE))
+        compose.waitUntil(timeoutMillis = 5_000) {
+            StationSyncFile.decode(file.readText(Charsets.UTF_8)) == expected
+        }
         compose.runOnIdle {
             assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.request.action)
-            assertEquals("text/plain", picker.request.type)
-            assertEquals("apple-radio-stations.txt", picker.request.getStringExtra(Intent.EXTRA_TITLE))
+            assertEquals("application/json", picker.request.type)
+            assertEquals("apple-radio.json", picker.request.getStringExtra(Intent.EXTRA_TITLE))
         }
     }
 
@@ -216,17 +219,26 @@ class StationsScreenTest {
     }
 
     @Test
-    fun opensSyncScreenFromDrawer() {
+    fun opensExportFromDrawerWithNoStations() {
         showScreen()
         waitForText(R.string.empty_stations_title)
 
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.account))
-            .performClick()
-        node(R.string.sync_title).performClick()
+        openExport()
 
-        node(R.string.sync_choose_file).assertIsDisplayed()
-        node(R.string.sync_create_file).assertIsDisplayed()
-        node(R.string.sync_explanation).assertIsDisplayed()
+        node(R.string.export_title).assertIsDisplayed()
+        node(R.string.export_stations).assertIsNotEnabled()
+        node(R.string.sync_explanation).assertDoesNotExist()
+        node(R.string.sync_choose_file).assertDoesNotExist()
+        node(R.string.back).performClick()
+        node(R.string.stations_title).assertIsDisplayed()
+    }
+
+    private fun openExport() {
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.open_menu))
+            .performClick()
+        compose.onNodeWithText("Войти в аккаунт").assertDoesNotExist()
+        node(R.string.export_title).performClick()
+        waitForText(R.string.export_stations)
     }
 
     private fun showScreen(

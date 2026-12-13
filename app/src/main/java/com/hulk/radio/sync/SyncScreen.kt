@@ -2,29 +2,20 @@ package com.hulk.radio.sync
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -37,51 +28,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hulk.radio.R
 import com.hulk.radio.station.StationsViewModel
 import com.hulk.radio.station.SyncMessage
-
-@Composable
-internal fun AppDrawer(
-    syncConnected: Boolean,
-    onOpenSync: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    ModalDrawerSheet(modifier) {
-        Column(Modifier.fillMaxHeight().padding(vertical = 24.dp)) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Avatar(onClick = null)
-                Text(
-                    stringResource(R.string.account_title),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-            HorizontalDivider(Modifier.padding(vertical = 16.dp))
-            NavigationDrawerItem(
-                label = { Text(stringResource(R.string.sync_title)) },
-                selected = false,
-                onClick = onOpenSync,
-                badge = if (!syncConnected) {
-                    null
-                } else {
-                    { Text(stringResource(R.string.sync_connected)) }
-                },
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-        }
-    }
-}
 
 @Composable
 internal fun SyncScreen(
@@ -190,43 +141,4 @@ private fun syncMessageText(message: SyncMessage): String = if (message.count ==
     stringResource(message.text)
 } else {
     stringResource(message.text, message.count)
-}
-
-@Composable
-internal fun AvatarButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.account)
-    Avatar(
-        onClick = onClick,
-        modifier = modifier.semantics { contentDescription = description }
-    )
-}
-
-@Composable
-private fun Avatar(onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val background = MaterialTheme.colorScheme.secondaryContainer
-    val foreground = MaterialTheme.colorScheme.onSecondaryContainer
-    Box(
-        modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(background)
-            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(Modifier.size(20.dp)) {
-            drawCircle(
-                color = foreground,
-                radius = size.minDimension * 0.22f,
-                center = Offset(size.width / 2f, size.height * 0.26f)
-            )
-            drawArc(
-                color = foreground,
-                startAngle = 180f,
-                sweepAngle = 180f,
-                useCenter = true,
-                topLeft = Offset(size.width * 0.12f, size.height * 0.52f),
-                size = Size(size.width * 0.76f, size.height * 0.48f)
-            )
-        }
-    }
 }

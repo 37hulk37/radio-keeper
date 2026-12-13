@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Source artwork: design/launcher/radio-v2.svg -->
+    <path android:pathData="M37 40V36C37 31.7 47 29 54 29S71 31.7 71 36V40H66V36.9C63.2 35.1 58.2 34 54 34S44.8 35.1 42 36.9V40Z M34 73H43L42 77H35Z M65 73H74L73 77H66Z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M35 39H73C79.1 39 83 43.1 83 49V65C83 71.4 79 75 73 75H35C29 75 25 71.4 25 65V49C25 43.1 28.9 39 35 39Z M35 45H73Q77 45 77 49V52H31V49Q31 45 35 45Z M31 54H77V57H31Z M45 62H63Q65 62 65 64V67Q65 69 63 69H45Q43 69 43 67V64Q43 62 45 62Z M35.5 62.3A3.2 3.2 0 1 1 35.5 68.7A3.2 3.2 0 1 1 35.5 62.3Z M72.5 62.3A3.2 3.2 0 1 1 72.5 68.7A3.2 3.2 0 1 1 72.5 62.3Z" android:fillColor="#FFFFFF" android:fillType="evenOdd" />
+</vector>
