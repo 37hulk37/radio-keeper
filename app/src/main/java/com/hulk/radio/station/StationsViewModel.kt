@@ -3,7 +3,6 @@ package com.hulk.radio.station
 import android.app.Application
 import android.database.sqlite.SQLiteException
 import android.net.Uri
-import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.hulk.radio.R
 import com.hulk.radio.export.writeStationsExport
-import com.hulk.radio.sync.StationSyncStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,7 +21,6 @@ internal class StationsViewModel(
     private val savedState: SavedStateHandle
 ) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
-    private val syncStore = StationSyncStore(appContext)
     private val previewAttempts = mutableSetOf<String>()
 
     var stations by mutableStateOf<List<Station>?>(null)
@@ -39,14 +36,6 @@ internal class StationsViewModel(
     var exporting by mutableStateOf(false)
         private set
     var exportMessage by mutableStateOf<Int?>(null)
-        private set
-    var syncFileName by mutableStateOf(syncStore.fileName())
-        private set
-    var syncAutoEnabled by mutableStateOf(syncStore.autoEnabled)
-        private set
-    var syncMessage by mutableStateOf<SyncMessage?>(null)
-        private set
-    var syncing by mutableStateOf(false)
         private set
 
     init {
@@ -166,71 +155,6 @@ internal class StationsViewModel(
         exportMessage = null
     }
 
-    fun connectSyncFile(uri: Uri) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { syncStore.connect(uri) }
-            syncFileName = syncStore.fileName()
-            saveToDisk()
-        }
-    }
-
-    fun saveToDisk() {
-        val snapshot = stations ?: return
-        if (syncing) return
-        syncing = true
-        viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { syncStore.write(snapshot) }
-            syncMessage = SyncMessage(if (saved) R.string.sync_saved else R.string.sync_save_failed)
-            syncing = false
-        }
-    }
-
-    fun importFromDisk() {
-        if (syncing || syncFileName == null) return
-        syncing = true
-        viewModelScope.launch {
-            val added = withContext(Dispatchers.IO) {
-                val entries = syncStore.read() ?: return@withContext null
-                StationStore(appContext).use { store ->
-                    val known = store.list().mapTo(mutableSetOf(), Station::url)
-                    var count = 0
-                    entries.forEach { entry ->
-                        if (known.add(entry.url) && store.save(0, entry.url, entry.name)) count++
-                    }
-                    count
-                }
-            }
-            syncing = false
-            syncMessage = when {
-                added == null -> SyncMessage(R.string.sync_import_failed)
-                added == 0 -> SyncMessage(R.string.sync_import_nothing_new)
-                else -> {
-                    loadStations()
-                    SyncMessage(R.string.sync_import_added, added)
-                }
-            }
-        }
-    }
-
-    fun setAutoSync(enabled: Boolean) {
-        syncAutoEnabled = enabled
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { syncStore.autoEnabled = enabled }
-        }
-    }
-
-    fun disconnectSyncFile() {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { syncStore.disconnect() }
-            syncFileName = null
-            syncMessage = SyncMessage(R.string.sync_disconnected)
-        }
-    }
-
-    fun clearSyncMessage() {
-        syncMessage = null
-    }
-
     private fun updateEditor(id: Long?) {
         savedState[EDITOR_ID] = id
         editorId = id
@@ -242,6 +166,3 @@ internal class StationsViewModel(
         const val PREVIEW_TTL_MILLIS = 7L * 24 * 60 * 60 * 1000
     }
 }
-
-/** Сообщение о синхронизации: текст ресурса и необязательное число (сколько станций импортировано). */
-internal data class SyncMessage(@StringRes val text: Int, val count: Int? = null)

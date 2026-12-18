@@ -31,31 +31,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hulk.radio.R
-import com.hulk.radio.station.StationsViewModel
-import com.hulk.radio.station.SyncMessage
 
 @Composable
 internal fun SyncScreen(
-    viewModel: StationsViewModel,
+    viewModel: SyncViewModel,
+    onStationsImported: () -> Unit,
     onBack: () -> Unit
 ) {
     val chooseFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) viewModel.connectSyncFile(uri)
+        uri?.let(viewModel::connectSyncFile)
     }
     val createFile = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) viewModel.connectSyncFile(uri)
+        uri?.let(viewModel::connectSyncFile)
     }
 
     val snackbarHost = remember { SnackbarHostState() }
-    val message = viewModel.syncMessage
-    val messageText = message?.let { syncMessageText(it) }
+    val messageText = viewModel.syncMessage?.let { syncMessageText(it) }
     LaunchedEffect(messageText) {
-        if (messageText != null) {
-            snackbarHost.showSnackbar(messageText)
-            viewModel.clearSyncMessage()
-        }
+        val text = messageText ?: return@LaunchedEffect
+        snackbarHost.showSnackbar(text)
+        viewModel.clearSyncMessage()
     }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbarHost) }) { padding ->
@@ -64,6 +61,7 @@ internal fun SyncScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp)
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
                 TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
@@ -85,60 +83,61 @@ internal fun SyncScreen(
                 Spacer(Modifier.height(20.dp))
                 Button(
                     onClick = { chooseFile.launch(arrayOf("*/*")) },
+                    enabled = !viewModel.syncing,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                 ) { Text(stringResource(R.string.sync_choose_file)) }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = { createFile.launch(StationSyncFile.DEFAULT_NAME) },
+                    enabled = !viewModel.syncing,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                 ) { Text(stringResource(R.string.sync_create_file)) }
-            } else {
-                Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
+                return@Column
+            }
+
+            Card(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                Column(
+                    Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.sync_connected),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.sync_connected),
-                            style = MaterialTheme.typography.titleMedium
+                            stringResource(R.string.sync_auto),
+                            modifier = Modifier.weight(1f)
                         )
-                        Text(fileName, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        HorizontalDivider()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                stringResource(R.string.sync_auto),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Switch(
-                                checked = viewModel.syncAutoEnabled,
-                                onCheckedChange = viewModel::setAutoSync
-                            )
-                        }
-                        Button(
-                            onClick = viewModel::saveToDisk,
-                            enabled = !viewModel.syncing,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.sync_save)) }
-                        OutlinedButton(
-                            onClick = viewModel::importFromDisk,
-                            enabled = !viewModel.syncing,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.sync_import)) }
-                        TextButton(
-                            onClick = viewModel::disconnectSyncFile,
-                            enabled = !viewModel.syncing
-                        ) { Text(stringResource(R.string.sync_disconnect)) }
+                        Switch(
+                            checked = viewModel.syncAutoEnabled,
+                            onCheckedChange = viewModel::setAutoSync
+                        )
                     }
+                    Button(
+                        onClick = viewModel::saveToDisk,
+                        enabled = !viewModel.syncing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.sync_save)) }
+                    OutlinedButton(
+                        onClick = { viewModel.importFromDisk(onStationsImported) },
+                        enabled = !viewModel.syncing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(stringResource(R.string.sync_import)) }
+                    TextButton(
+                        onClick = viewModel::disconnectSyncFile,
+                        enabled = !viewModel.syncing
+                    ) { Text(stringResource(R.string.sync_disconnect)) }
                 }
             }
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun syncMessageText(message: SyncMessage): String = if (message.count == null) {
-    stringResource(message.text)
-} else {
-    stringResource(message.text, message.count)
+private fun syncMessageText(message: SyncMessage): String {
+    val count = message.count ?: return stringResource(message.text)
+    return stringResource(message.text, count)
 }
