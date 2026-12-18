@@ -34,6 +34,9 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging {
+        resources.excludes += "META-INF/INDEX.LIST"
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -52,6 +55,11 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.google.authorization)
+    implementation(libs.google.drive) {
+        exclude(group = "com.google.http-client", module = "google-http-client-apache-v2")
+        exclude(group = "org.apache.httpcomponents")
+    }
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.androidx.compose.bom))
