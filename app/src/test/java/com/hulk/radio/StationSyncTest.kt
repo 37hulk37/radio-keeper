@@ -1,87 +1,105 @@
 package com.hulk.radio
 
-import android.net.Uri
-import com.hulk.radio.station.Station
-import com.hulk.radio.sync.StationSyncFile
-import com.hulk.radio.sync.StationSyncStore
-import com.hulk.radio.sync.SyncEntry
+import com.hulk.radio.sync.DriveBackup
+import com.hulk.radio.sync.StationDrive
+import com.google.api.client.http.GenericUrl
+import com.google.api.client.testing.http.MockHttpTransport
+import com.google.api.client.testing.http.MockLowLevelHttpRequest
+import com.google.api.client.testing.http.MockLowLevelHttpResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE)
 class StationSyncTest {
-    @get:Rule
-    val temporaryFolder = TemporaryFolder()
-
     private val chillUrl = "https://music.apple.com/tr/station/apple-music-chill/ra.1740614260"
     private val discoveryUrl = "https://music.apple.com/us/station/discovery-station/ra.example"
 
     @Test
-    fun writesAndReadsStationsThroughFile() {
-        val file = temporaryFolder.newFile(StationSyncFile.DEFAULT_NAME)
-        val store = StationSyncStore(RuntimeEnvironment.getApplication())
-        store.connect(Uri.fromFile(file))
+    fun cloudBackupReadsExistingExportAndMergesLocalStations() {
+        val export = """{"version":1,"stations":[{"url":"$chillUrl","name":"Вечерний эфир"}]}"""
+        val merged = DriveBackup.decode(export).merge(mapOf(discoveryUrl to "Открытия"), previousUrls = null)
 
-        assertTrue(store.write(listOf(
-            Station(1, chillUrl, "Вечерний эфир"),
-            Station(2, discoveryUrl, "")
-        )))
-
-        assertEquals("apple-radio.json", store.fileName())
-        assertEquals(
-            listOf(SyncEntry(chillUrl, "Вечерний эфир"), SyncEntry(discoveryUrl, "")),
-            store.read()
-        )
+        assertEquals(mapOf(chillUrl to "Вечерний эфир", discoveryUrl to "Открытия"), merged.stations)
+        assertEquals(merged, DriveBackup.decode(merged.encode()))
     }
 
     @Test
-    fun fileIsReadableJsonWithLinksAndNames() {
-        val text = StationSyncFile.encode(listOf(Station(1, chillUrl, "Вечерний эфир")))
+    fun changingStationLinkDoesNotRestoreOldLinkOnAnotherDevice() {
+        val cloud = DriveBackup(mapOf(chillUrl to "Вечерний эфир"))
+        val edited = cloud.merge(mapOf(discoveryUrl to ""), previousUrls = setOf(chillUrl))
+        val otherDevice = DriveBackup.decode(edited.encode())
+            .merge(mapOf(chillUrl to "Вечерний эфир"), previousUrls = setOf(chillUrl))
 
-        assertTrue(text.contains("\"version\""))
-        assertTrue(text.contains(chillUrl))
-        assertTrue(text.contains("Вечерний эфир"))
-        assertEquals(listOf(SyncEntry(chillUrl, "Вечерний эфир")), StationSyncFile.decode(text))
+        assertEquals(mapOf(discoveryUrl to ""), otherDevice.stations)
+        assertEquals(setOf(chillUrl), otherDevice.removedUrls)
     }
 
     @Test
-    fun readsPlainListOfLinksFromOldExport() {
-        val text = "Вечерний эфир\n$chillUrl\n\n$discoveryUrl\n"
+    fun looksUpAppDataAndWritesTheSameDriveFile() {
+        val etag = '"' + "revision" + '"'
+        val backup = DriveBackup(mapOf(chillUrl to "Вечерний эфир"))
+        val requests = mutableListOf<Pair<String, MockLowLevelHttpRequest>>()
+        val responses = ArrayDeque(listOf(
+            """{"user":{"permissionId":"account-1"}}""",
+            """{"files":[]}""",
+            """{"id":"backup-id"}""",
+            """{"files":[],"nextPageToken":"next"}""",
+            """{"files":[{"id":"backup-id"}]}""",
+            backup.encode(),
+            """{"id":"backup-id"}"""
+        ))
+        val transport = object : MockHttpTransport() {
+            override fun supportsMethod(method: String): Boolean = method != "PATCH"
 
-        assertEquals(
-            listOf(SyncEntry(chillUrl, ""), SyncEntry(discoveryUrl, "")),
-            StationSyncFile.decode(text)
-        )
+            override fun buildRequest(method: String, url: String): MockLowLevelHttpRequest {
+                val response = MockLowLevelHttpResponse()
+                    .setContentType("application/json; charset=utf-8")
+                    .setContent(responses.removeFirst())
+                    .addHeader("ETag", etag)
+                val request = MockLowLevelHttpRequest(url).setResponse(response)
+                requests.add(method to request)
+                return request
+            }
+        }
+        val drive = StationDrive(transport)
+
+        assertEquals("account-1", drive.accountId("token"))
+        assertEquals(null, drive.find("token"))
+        drive.create("token", backup)
+        val fileId = checkNotNull(drive.find("token"))
+        val remote = drive.read("token", fileId)
+        assertEquals(backup, remote.backup)
+        drive.update("token", fileId, remote.etag, backup)
+
+        val (_, list) = requests[1]
+        assertEquals("appDataFolder", GenericUrl(list.url).getFirst("spaces"))
+        assertEquals("Bearer token", list.getFirstHeaderValue("Authorization"))
+        val (_, create) = requests[2]
+        assertEquals("multipart", GenericUrl(create.url).getFirst("uploadType"))
+        assertEquals("Bearer token", create.getFirstHeaderValue("Authorization"))
+        assertTrue(create.contentAsString.contains("apple-radio.json"))
+        assertTrue(create.contentAsString.contains("appDataFolder"))
+        assertEquals("next", GenericUrl(requests[4].second.url).getFirst("pageToken"))
+        val (method, update) = requests.last()
+        assertEquals("POST", method)
+        assertEquals("PATCH", update.getFirstHeaderValue("X-HTTP-Method-Override"))
+        assertEquals("backup-id", GenericUrl(update.url).pathParts.last())
+        assertEquals(etag, update.getFirstHeaderValue("If-Match"))
+        assertEquals("Bearer token", update.getFirstHeaderValue("Authorization"))
     }
 
-    @Test
-    fun skipsForeignLinksAndDuplicates() {
-        val text = """
-            {"version":1,"stations":[
-              {"url":"https://example.com/station/love"},
-              {"url":"$chillUrl","name":"Первый"},
-              {"url":"$chillUrl","name":"Второй"}
-            ]}
-        """.trimIndent()
-
-        assertEquals(listOf(SyncEntry(chillUrl, "Первый")), StationSyncFile.decode(text))
+    @Test(expected = IllegalArgumentException::class)
+    fun refusesUnknownCloudBackupVersion() {
+        DriveBackup.decode("""{"version":2,"stations":[]}""")
     }
 
-    @Test
-    fun remembersAutomaticSyncBetweenRuns() {
-        val store = StationSyncStore(RuntimeEnvironment.getApplication())
-        assertEquals(false, store.autoEnabled)
-
-        store.autoEnabled = true
-
-        assertEquals(true, StationSyncStore(RuntimeEnvironment.getApplication()).autoEnabled)
+    @Test(expected = org.json.JSONException::class)
+    fun refusesIncompleteCloudBackup() {
+        DriveBackup.decode("""{"version":1}""")
     }
 }

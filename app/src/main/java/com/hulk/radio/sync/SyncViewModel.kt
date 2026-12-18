@@ -1,130 +1,203 @@
 package com.hulk.radio.sync
 
 import android.app.Application
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
 import android.database.sqlite.SQLiteException
-import android.net.Uri
-import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.database.sqlite.transaction
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.api.client.http.HttpResponseException
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
+import com.google.android.gms.common.api.Scope
 import com.hulk.radio.R
-import com.hulk.radio.station.Station
 import com.hulk.radio.station.StationStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.json.JSONException
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 internal class SyncViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
-    private val syncStore = StationSyncStore(appContext)
+    private val preferences = appContext.getSharedPreferences("google_drive_sync", Context.MODE_PRIVATE)
+    private val authorization by lazy { Identity.getAuthorizationClient(appContext) }
+    private val drive by lazy { StationDrive() }
+    private var accountId by mutableStateOf(preferences.getString(ACCOUNT_KEY, null))
+    private var syncRequested = false
+    private var awaitingConsent = false
 
-    var syncFileName by mutableStateOf<String?>(null)
-        private set
-    var syncAutoEnabled by mutableStateOf(syncStore.autoEnabled)
-        private set
-    var syncMessage by mutableStateOf<SyncMessage?>(null)
-        private set
+    val connected: Boolean get() = accountId != null
+
     var syncing by mutableStateOf(false)
         private set
+    var status by mutableStateOf<Int?>(null)
+        private set
+    var authorizationIntent by mutableStateOf<PendingIntent?>(null)
+        private set
 
-    init {
-        runSyncOperation {
-            syncFileName = withContext(Dispatchers.IO) { syncStore.fileName() }
-        }
-    }
-
-    fun connectSyncFile(uri: Uri) {
-        runSyncOperation {
-            syncFileName = withContext(Dispatchers.IO) {
-                syncStore.connect(uri)
-                syncStore.fileName()
+    fun connect(onStationsChanged: () -> Unit) {
+        runSync(onStationsChanged) {
+            val result = authorize()
+            val resolution = result.pendingIntent
+            if (resolution != null) {
+                awaitingConsent = true
+                authorizationIntent = resolution
+                return@runSync
             }
-            writeCurrentStations()
+            sync(result, allowNewAccount = !connected, onStationsChanged = onStationsChanged)
         }
     }
 
-    fun saveToDisk() {
-        runSyncOperation { writeCurrentStations() }
+    fun authorizationLaunched() {
+        authorizationIntent = null
     }
 
-    fun importFromDisk(onStationsImported: () -> Unit) {
-        if (syncFileName == null) return
+    fun completeConnection(data: Intent?, onStationsChanged: () -> Unit) {
+        awaitingConsent = false
+        if (data == null) {
+            status = R.string.sync_connect_again
+            return
+        }
 
-        runSyncOperation {
-            val added = try {
-                withContext(Dispatchers.IO) {
-                    syncStore.read()?.let(::importEntries)
-                }
-            } catch (_: SQLiteException) {
-                null
-            }
-            syncMessage = when (added) {
-                null -> SyncMessage(R.string.sync_import_failed)
-                0 -> SyncMessage(R.string.sync_import_nothing_new)
-                else -> SyncMessage(R.string.sync_import_added, added)
-            }
-            if (added != null && added > 0) onStationsImported()
+        runSync(onStationsChanged) {
+            val result = authorization.getAuthorizationResultFromIntent(data)
+            sync(result, allowNewAccount = !connected, onStationsChanged = onStationsChanged)
         }
     }
 
-    fun setAutoSync(enabled: Boolean) {
-        syncAutoEnabled = enabled
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { syncStore.autoEnabled = enabled }
+    fun synchronize(onStationsChanged: () -> Unit) {
+        if (accountId == null || awaitingConsent) return
+        if (syncing) {
+            syncRequested = true
+            return
+        }
+
+        runSync(onStationsChanged) {
+            sync(authorize(), allowNewAccount = false, onStationsChanged = onStationsChanged)
         }
     }
 
-    fun disconnectSyncFile() {
-        runSyncOperation {
-            withContext(Dispatchers.IO) { syncStore.disconnect() }
-            syncFileName = null
-            syncMessage = SyncMessage(R.string.sync_disconnected)
-        }
-    }
-
-    fun clearSyncMessage() {
-        syncMessage = null
-    }
-
-    private fun runSyncOperation(operation: suspend () -> Unit) {
+    fun disconnect() {
         if (syncing) return
 
+        accountId = null
+        preferences.edit().remove(ACCOUNT_KEY).remove(URLS_KEY).apply()
+        status = R.string.sync_disconnected
+    }
+
+    private fun runSync(onStationsChanged: () -> Unit, operation: suspend () -> Unit) {
+        if (syncing || awaitingConsent) return
+
         syncing = true
+        status = null
         viewModelScope.launch {
             try {
                 operation()
+            } catch (error: HttpResponseException) {
+                status = if (error.statusCode == 401) R.string.sync_connect_again else R.string.sync_failed
+            } catch (error: ApiException) {
+                status = when (error.statusCode) {
+                    CommonStatusCodes.DEVELOPER_ERROR -> R.string.sync_configuration_failed
+                    else -> R.string.sync_connect_failed
+                }
+            } catch (_: IOException) {
+                status = R.string.sync_failed
+            } catch (_: SQLiteException) {
+                status = R.string.sync_failed
+            } catch (_: JSONException) {
+                status = R.string.sync_invalid_backup
+            } catch (_: IllegalArgumentException) {
+                status = R.string.sync_invalid_backup
             } finally {
                 syncing = false
+                if (syncRequested) {
+                    syncRequested = false
+                    synchronize(onStationsChanged)
+                }
             }
         }
     }
 
-    private suspend fun writeCurrentStations() {
-        val saved = try {
-            withContext(Dispatchers.IO) {
-                val current = StationStore(appContext).use { it.list() }
-                syncStore.write(current)
-            }
-        } catch (_: SQLiteException) {
-            false
+    private suspend fun sync(
+        result: AuthorizationResult,
+        allowNewAccount: Boolean,
+        onStationsChanged: () -> Unit
+    ) {
+        val token = result.accessToken
+        if (token == null || DRIVE_SCOPE !in result.grantedScopes.orEmpty()) {
+            status = R.string.sync_connect_again
+            return
         }
-        syncMessage = SyncMessage(if (saved) R.string.sync_saved else R.string.sync_save_failed)
+
+        val authorizedId = withContext(Dispatchers.IO) { drive.accountId(token) }
+        if (authorizedId != accountId) {
+            if (!allowNewAccount) {
+                status = R.string.sync_connect_again
+                return
+            }
+            accountId = authorizedId
+            preferences.edit().putString(ACCOUNT_KEY, authorizedId).remove(URLS_KEY).apply()
+        }
+
+        val previousUrls = preferences.getStringSet(URLS_KEY, null)
+        val (baseline, changed) = withContext(Dispatchers.IO) {
+            val fileId = drive.find(token)
+            val remote = fileId?.let { drive.read(token, it) }
+            val local = StationStore(appContext).use { it.namesByUrl() }
+            val backup = (remote?.backup ?: DriveBackup()).merge(local, previousUrls)
+            if (fileId == null) {
+                drive.create(token, backup)
+            } else if (remote != null && backup != remote.backup) {
+                drive.update(token, fileId, remote.etag, backup)
+            }
+            applyBackup(backup, local)
+        }
+        preferences.edit().putStringSet(URLS_KEY, baseline.toSet()).apply()
+        if (changed) onStationsChanged()
+        status = R.string.sync_saved
     }
 
-    private fun importEntries(entries: List<SyncEntry>): Int =
+    private suspend fun authorize(): AuthorizationResult = suspendCancellableCoroutine { continuation ->
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope(DRIVE_SCOPE)))
+            .build()
+        authorization.authorize(request)
+            .addOnSuccessListener { continuation.resume(it) }
+            .addOnFailureListener { continuation.resumeWithException(it) }
+            .addOnCanceledListener { continuation.cancel() }
+    }
+
+    private fun applyBackup(backup: DriveBackup, local: Map<String, String>): Pair<Set<String>, Boolean> =
         StationStore(appContext).use { store ->
             store.writableDatabase.transaction {
-                val known = store.list().mapTo(mutableSetOf(), Station::url)
-                var added = 0
-                for (entry in entries) {
-                    if (known.add(entry.url) && store.save(0, entry.url, entry.name)) added++
-                }
-                added
+                // A local edit during the upload is picked up by the next synchronization.
+                if (store.namesByUrl() != local) return@transaction local.keys to false
+
+                val removed = local.keys - backup.stations.keys
+                val added = backup.stations.filterKeys { it !in local }
+                for (url in removed) store.deleteByUrl(url)
+                for ((url, name) in added) store.save(0L, url, name)
+                backup.stations.keys to (removed.isNotEmpty() || added.isNotEmpty())
             }
         }
-}
 
-internal data class SyncMessage(@param:StringRes val text: Int, val count: Int? = null)
+    private fun StationStore.namesByUrl(): Map<String, String> = list().associate { it.url to it.name }
+
+    private companion object {
+        const val DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+        const val ACCOUNT_KEY = "account"
+        const val URLS_KEY = "synced_urls"
+    }
+}

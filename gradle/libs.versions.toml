@@ -3,6 +3,8 @@ coil = "3.3.0"
 agp = "9.5.3"
 coreKtx = "1.10.1"
 coreSplashscreen = "1.2.0"
+googleAuthorization = "22.0.0"
+googleDrive = "v3-rev20261211-2.9.4"
 junit = "4.13.2"
 robolectric = "4.16.1"
 junitVersion = "1.1.5"
@@ -13,6 +15,8 @@ kotlin = "2.2.10"
 composeBom = "2026.02.01"
 
 [libraries]
+google-authorization = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "googleAuthorization" }
+google-drive = { group = "com.google.apis", name = "google-api-services-drive", version.ref = "googleDrive" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

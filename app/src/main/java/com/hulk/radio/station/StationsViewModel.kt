@@ -2,7 +2,6 @@ package com.hulk.radio.station
 
 import android.app.Application
 import android.database.sqlite.SQLiteException
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,11 +9,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.hulk.radio.R
-import com.hulk.radio.export.writeStationsExport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 internal class StationsViewModel(
     application: Application,
@@ -32,10 +29,6 @@ internal class StationsViewModel(
     var saving by mutableStateOf(false)
         private set
     var saveError by mutableStateOf<Int?>(null)
-        private set
-    var exporting by mutableStateOf(false)
-        private set
-    var exportMessage by mutableStateOf<Int?>(null)
         private set
 
     init {
@@ -65,7 +58,7 @@ internal class StationsViewModel(
         saveError = null
     }
 
-    fun saveStation(url: String, preview: StationPreview?) {
+    fun saveStation(url: String, preview: StationPreview?, onSaved: () -> Unit) {
         val id = editorId ?: return
         if (saving) return
 
@@ -97,6 +90,7 @@ internal class StationsViewModel(
                 } else {
                     stations = updated
                     updateEditor(null)
+                    onSaved()
                 }
             } catch (_: SQLiteException) {
                 saveError = R.string.save_station_failed
@@ -127,32 +121,6 @@ internal class StationsViewModel(
                 // Кэш обновится при следующем запуске, показываем то, что есть в базе.
             }
         }
-    }
-
-    fun exportStations(destination: Uri) {
-        val snapshot = stations?.takeIf { it.isNotEmpty() } ?: return
-        if (exporting) return
-
-        exporting = true
-        exportMessage = null
-        viewModelScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    writeStationsExport(appContext.contentResolver, destination, snapshot)
-                }
-                exportMessage = R.string.export_stations_saved
-            } catch (_: IOException) {
-                exportMessage = R.string.export_stations_failed
-            } catch (_: SecurityException) {
-                exportMessage = R.string.export_stations_failed
-            } finally {
-                exporting = false
-            }
-        }
-    }
-
-    fun clearExportMessage() {
-        exportMessage = null
     }
 
     private fun updateEditor(id: Long?) {

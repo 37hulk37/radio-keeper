@@ -25,8 +25,6 @@ internal object StationArtwork {
     )
     private val requestsCtx = Dispatchers.IO.limitedParallelism(4)
 
-    fun cachedTitle(stationUrl: String): String? = cache.get(stationUrl)?.title
-
     suspend fun findPreview(stationUrl: String): StationPreview? {
         cache.get(stationUrl)?.let { return it }
 

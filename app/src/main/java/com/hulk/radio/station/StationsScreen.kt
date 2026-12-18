@@ -39,48 +39,56 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hulk.radio.R
-import com.hulk.radio.export.ExportScreen
+import com.hulk.radio.sync.SyncScreen
+import com.hulk.radio.sync.SyncViewModel
 import kotlinx.coroutines.launch
 
 @Composable
 internal fun StationsScreen(
     viewModel: StationsViewModel,
+    syncViewModel: SyncViewModel,
     onOpen: (String) -> Boolean,
     onCopy: (String) -> Unit,
     loadPreview: suspend (String) -> StationPreview? = StationArtwork::findPreview
 ) {
-    var showExport by rememberSaveable { mutableStateOf(false) }
-    if (showExport) {
-        ExportScreen(viewModel = viewModel, onBack = { showExport = false })
-    } else {
-        val drawerState = rememberDrawerState(DrawerValue.Closed)
-        val scope = rememberCoroutineScope()
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                ModalDrawerSheet(drawerState) {
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.export_title)) },
-                        selected = false,
-                        onClick = {
-                            scope.launch {
-                                drawerState.close()
-                                showExport = true
-                            }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp)
-                    )
-                }
+    var showSync by rememberSaveable { mutableStateOf(false) }
+    if (showSync) {
+        SyncScreen(
+            viewModel = syncViewModel,
+            onStationsChanged = viewModel::loadStations,
+            onBack = { showSync = false }
+        )
+        return
+    }
+
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(drawerState) {
+                NavigationDrawerItem(
+                    label = { Text(stringResource(R.string.sync_title)) },
+                    selected = false,
+                    onClick = {
+                        scope.launch {
+                            drawerState.close()
+                            showSync = true
+                        }
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp)
+                )
             }
-        ) {
-            StationsContent(
-                viewModel = viewModel,
-                onOpen = onOpen,
-                onCopy = onCopy,
-                loadPreview = loadPreview,
-                onOpenDrawer = { scope.launch { drawerState.open() } }
-            )
         }
+    ) {
+        StationsContent(
+            viewModel = viewModel,
+            onOpen = onOpen,
+            onCopy = onCopy,
+            loadPreview = loadPreview,
+            onOpenDrawer = { scope.launch { drawerState.open() } },
+            onStationSaved = { syncViewModel.synchronize(viewModel::loadStations) }
+        )
     }
 }
 
@@ -107,7 +115,8 @@ private fun StationsContent(
     onOpen: (String) -> Boolean,
     onCopy: (String) -> Unit,
     loadPreview: suspend (String) -> StationPreview?,
-    onOpenDrawer: () -> Unit
+    onOpenDrawer: () -> Unit,
+    onStationSaved: () -> Unit
 ) {
     val stations = viewModel.stations
     var unavailableUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -205,7 +214,7 @@ private fun StationsContent(
                 saveError = viewModel.saveError,
                 onChange = viewModel::clearSaveError,
                 onDismiss = viewModel::closeEditor,
-                onSave = viewModel::saveStation
+                onSave = { url, preview -> viewModel.saveStation(url, preview, onStationSaved) }
             )
         }
     }

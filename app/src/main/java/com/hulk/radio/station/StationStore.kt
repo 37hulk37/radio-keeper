@@ -108,6 +108,9 @@ internal class StationStore(context: Context) :
         ) == 1
     }
 
+    fun deleteByUrl(url: String): Boolean =
+        writableDatabase.delete("stations", "url = ?", arrayOf(url)) > 0
+
     fun savePreview(id: Long, preview: StationPreview, fetchedAt: Long): Boolean {
         val values = ContentValues().apply {
             put("title", preview.title)

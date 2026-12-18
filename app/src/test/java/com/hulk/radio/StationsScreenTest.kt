@@ -1,20 +1,10 @@
 package com.hulk.radio
 
-import android.app.Activity
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.result.ActivityResultRegistry
-import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -24,7 +14,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.ViewModelProvider
 import com.hulk.radio.station.EXAMPLE_STATION_URL
 import com.hulk.radio.station.Station
@@ -32,14 +21,12 @@ import com.hulk.radio.station.StationPreview
 import com.hulk.radio.station.StationStore
 import com.hulk.radio.station.StationsScreen
 import com.hulk.radio.station.StationsViewModel
-import com.hulk.radio.sync.StationSyncFile
-import com.hulk.radio.sync.SyncEntry
+import com.hulk.radio.sync.SyncViewModel
 import com.hulk.radio.ui.theme.AppleradioTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -52,9 +39,6 @@ import org.robolectric.annotation.GraphicsMode
 class StationsScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
-
-    @get:Rule
-    val temporaryFolder = TemporaryFolder()
 
     private val restoration by lazy { StateRestorationTester(compose) }
     private val metadata: suspend (String) -> StationPreview? = { url ->
@@ -146,26 +130,6 @@ class StationsScreenTest {
     }
 
     @Test
-    fun exportWritesFileReturnedByDocumentPicker() {
-        val file = temporaryFolder.newFile("stations.json")
-        val picker = RecordingDocumentPicker(compose.activity, Uri.fromFile(file))
-        showScreen(existingUrl = CHILL_URL, picker = picker)
-        waitForText(CHILL_TITLE)
-        openExport()
-        node(R.string.export_stations).performClick()
-
-        val expected = listOf(SyncEntry(CHILL_URL, CHILL_TITLE))
-        compose.waitUntil(timeoutMillis = 5_000) {
-            StationSyncFile.decode(file.readText(Charsets.UTF_8)) == expected
-        }
-        compose.runOnIdle {
-            assertEquals(Intent.ACTION_CREATE_DOCUMENT, picker.request.action)
-            assertEquals("application/json", picker.request.type)
-            assertEquals("apple-radio.json", picker.request.getStringExtra(Intent.EXTRA_TITLE))
-        }
-    }
-
-    @Test
     fun restoresTheUnsavedStationLink() {
         showScreen()
         waitForText(R.string.empty_stations_title)
@@ -219,33 +183,25 @@ class StationsScreenTest {
     }
 
     @Test
-    fun opensExportFromDrawerWithNoStations() {
+    fun opensGoogleDriveSyncFromDrawer() {
         showScreen()
         waitForText(R.string.empty_stations_title)
 
-        openExport()
-
-        node(R.string.export_title).assertIsDisplayed()
-        node(R.string.export_stations).assertIsNotEnabled()
-        node(R.string.sync_explanation).assertDoesNotExist()
-        node(R.string.sync_choose_file).assertDoesNotExist()
-        node(R.string.back).performClick()
-        node(R.string.stations_title).assertIsDisplayed()
-    }
-
-    private fun openExport() {
         compose.onNodeWithContentDescription(compose.activity.getString(R.string.open_menu))
             .performClick()
-        compose.onNodeWithText("Войти в аккаунт").assertDoesNotExist()
-        node(R.string.export_title).performClick()
-        waitForText(R.string.export_stations)
+        compose.onNodeWithText("Экспорт").assertDoesNotExist()
+        node(R.string.sync_title).performClick()
+        waitForText(R.string.sync_connect)
+        node(R.string.sync_connect).assertIsDisplayed()
+
+        node(R.string.back).performClick()
+        node(R.string.stations_title).assertIsDisplayed()
     }
 
     private fun showScreen(
         existingUrl: String? = null,
         preview: StationPreview? = null,
         previewFetchedAt: Long = preview?.let { System.currentTimeMillis() } ?: 0,
-        picker: RecordingDocumentPicker? = null,
         onOpen: (String) -> Boolean = { true },
         onCopy: (String) -> Unit = {},
         loadPreview: suspend (String) -> StationPreview? = metadata
@@ -260,16 +216,12 @@ class StationsScreenTest {
         val viewModel = compose.runOnUiThread {
             ViewModelProvider(compose.activity)[StationsViewModel::class.java]
         }
-        val content: @Composable () -> Unit = {
-            AppleradioTheme {
-                StationsScreen(viewModel, onOpen, onCopy, loadPreview = loadPreview)
-            }
+        val syncViewModel = compose.runOnUiThread {
+            ViewModelProvider(compose.activity)[SyncViewModel::class.java]
         }
         restoration.setContent {
-            if (picker == null) {
-                content()
-            } else {
-                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker, content = content)
+            AppleradioTheme {
+                StationsScreen(viewModel, syncViewModel, onOpen, onCopy, loadPreview = loadPreview)
             }
         }
     }
@@ -291,26 +243,6 @@ class StationsScreenTest {
         val text = compose.activity.getString(title)
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()
-        }
-    }
-
-    private class RecordingDocumentPicker(
-        activity: Activity,
-        destination: Uri
-    ) : ActivityResultRegistryOwner {
-        lateinit var request: Intent
-            private set
-
-        override val activityResultRegistry = object : ActivityResultRegistry() {
-            override fun <I, O> onLaunch(
-                requestCode: Int,
-                contract: ActivityResultContract<I, O>,
-                input: I,
-                options: ActivityOptionsCompat?
-            ) {
-                request = contract.createIntent(activity, input)
-                dispatchResult(requestCode, Activity.RESULT_OK, Intent().setData(destination))
-            }
         }
     }
 
